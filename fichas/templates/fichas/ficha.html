@@ -1,0 +1,873 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <title>{{ p.nome }} — {% if edit_mode %}Editando Ficha{% else %}Ficha de Personagem{% endif %}</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg:#090b0e; --panel:#151c22; --panel2:#0c1115;
+      --gold:#c6a66b; --gold2:#e2c58c; --text:#e8e5dc;
+      --muted:#9ba6ad; --border:rgba(198,166,107,.28);
+      --danger:#a94c4c; --success:#489e6b;
+    }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--bg); color:var(--text); font-family:Inter,sans-serif; padding:24px; }
+    .app { max-width:1380px; margin:auto; }
+
+    /* Topbar */
+    .topbar { display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--border); padding-bottom:14px; margin-bottom:20px; flex-wrap:wrap; gap:10px; }
+    .brand { font-family:Cinzel,serif; color:var(--gold2); font-weight:700; letter-spacing:.08em; }
+    .top-right { display:flex; gap:10px; align-items:center; font-size:13px; flex-wrap:wrap; }
+    .pill-btn { background:var(--panel); border:1px solid var(--border); color:var(--gold2); padding:7px 14px; border-radius:4px; cursor:pointer; font-size:12px; text-decoration:none; display:inline-flex; align-items:center; gap:6px; }
+    .pill-btn.active-edit { background:var(--gold); color:#121518; font-weight:700; border-color:var(--gold); }
+    .pill-btn.save-btn { background:var(--success); color:#fff; border-color:var(--success); font-weight:700; }
+
+    /* Inputs inline no modo editar */
+    .inline-input {
+      background:rgba(9,11,14,.85); border:1px solid var(--gold); color:#fff;
+      padding:4px 8px; border-radius:3px; font-family:inherit; font-size:inherit; width:100%;
+    }
+    .inline-input.title-input { font-family:Cinzel,serif; font-size:22px; font-weight:700; margin:4px 0; }
+    .inline-input.num-sm { width:56px; text-align:center; font-weight:700; }
+    .inline-input.num-coin { width:100%; text-align:center; font-weight:700; font-size:14px; margin-top:4px; }
+
+    /* Hero & Retrato */
+    .hero { display:grid; grid-template-columns:290px 1fr; gap:20px; background:var(--panel); border:1px solid var(--border); border-radius:6px; padding:20px; margin-bottom:20px; }
+    .portrait { background:var(--panel2); border:1px solid var(--border); border-radius:4px; padding:16px; display:flex; flex-direction:column; justify-content:space-between; min-height:230px; position:relative; overflow:hidden; }
+    .portrait img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; opacity:.5; }
+    .portrait-overlay { position:absolute; inset:0; background:linear-gradient(to top, rgba(9,11,14,.95) 15%, rgba(9,11,14,.25) 70%); }
+    .portrait-tools { position:relative; z-index:3; display:flex; justify-content:flex-end; gap:6px; }
+    .portrait-caption { position:relative; z-index:2; }
+    .eyebrow { color:var(--gold); font-size:11px; text-transform:uppercase; letter-spacing:.1em; }
+    .portrait h1 { font-family:Cinzel,serif; margin:4px 0; font-size:28px; color:#fff; }
+    .subtitle { font-size:12px; color:var(--muted); }
+
+    .hero-info { display:flex; flex-direction:column; justify-content:space-between; gap:16px; }
+    .meta-grid { display:grid; grid-template-columns:repeat(4, 1fr); gap:12px; }
+    .meta { background:var(--panel2); border:1px solid var(--border); padding:10px 14px; border-radius:4px; }
+    .meta label { display:block; font-size:10px; text-transform:uppercase; color:var(--gold); margin-bottom:4px; }
+    .vitals { display:grid; grid-template-columns:2fr 1fr 1fr; gap:12px; }
+    .vital { background:var(--panel2); border:1px solid var(--border); padding:14px; border-radius:4px; }
+    .vital-top { display:flex; justify-content:space-between; font-size:11px; color:var(--muted); text-transform:uppercase; }
+    .vital strong { display:block; font-size:26px; margin:6px 0; color:var(--gold2); }
+    .bar { height:6px; background:#222c35; border-radius:3px; overflow:hidden; margin-bottom:8px; }
+    .bar span { display:block; height:100%; background:var(--success); transition:width .25s; }
+    .controls { display:flex; gap:6px; flex-wrap:wrap; }
+    .mini { background:var(--panel); border:1px solid var(--border); color:var(--text); padding:3px 8px; border-radius:3px; cursor:pointer; font-size:11px; text-decoration:none; }
+    .mini:hover { border-color:var(--gold); }
+    .mini.danger { border-color:var(--danger); color:#ebb6b6; }
+
+    /* Layout 3 colunas */
+    .layout { display:grid; grid-template-columns:330px 1fr 370px; gap:20px; }
+    .column { display:flex; flex-direction:column; gap:20px; }
+    .panel { background:var(--panel); border:1px solid var(--border); border-radius:6px; padding:18px; }
+    .panel-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; border-bottom:1px solid var(--border); padding-bottom:8px; }
+    .panel h2 { font-family:Cinzel,serif; font-size:14px; color:var(--gold2); margin:0; text-transform:uppercase; letter-spacing:.06em; }
+    .panel h3 { font-size:12px; color:var(--gold); text-transform:uppercase; margin:16px 0 8px; }
+    .panel-action-btn { background:rgba(198,166,107,.18); border:1px solid var(--gold); color:var(--gold2); padding:4px 10px; border-radius:3px; font-size:11px; cursor:pointer; font-weight:600; }
+    .panel-action-btn:hover { background:var(--gold); color:#121518; }
+
+    /* Atributos, Salvaguardas e Perícias (idênticos) */
+    .ability-grid { display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; }
+    .ability { background:var(--panel2); border:1px solid var(--border); text-align:center; padding:10px 6px; border-radius:4px; }
+    .ability b { display:block; font-size:11px; color:var(--gold); }
+    .ability strong { display:block; font-size:20px; margin:4px 0; }
+    .ability em { font-style:normal; font-size:12px; color:var(--muted); }
+    .save-grid, .skill-list { display:flex; flex-direction:column; gap:4px; }
+    .skill { display:flex; justify-content:space-between; align-items:center; padding:5px 8px; background:var(--panel2); border-radius:3px; font-size:13px; }
+    .skill.is-proficient { border-left:3px solid var(--gold); }
+    .skill-left { display:flex; align-items:center; gap:7px; }
+    .skill-check { accent-color:var(--gold); cursor:pointer; }
+    .skill-attr { font-size:10px; color:var(--muted); text-transform:uppercase; }
+    .skill-bonus { font-weight:700; color:var(--gold2); }
+
+    /* Cards de conteúdo */
+    .action-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+    .action { background:var(--panel2); border:1px solid var(--border); padding:12px; border-radius:4px; cursor:pointer; }
+    .action:hover { border-color:var(--gold); }
+    .action .symbol { color:var(--gold); margin-right:6px; }
+    .action small { display:block; color:var(--muted); margin-top:4px; font-size:12px; }
+
+    .spell { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; background:var(--panel2); border:1px solid var(--border); padding:10px 12px; border-radius:4px; margin-bottom:8px; }
+    .spell-badge { background:rgba(198,166,107,.2); color:var(--gold2); font-size:10px; padding:2px 6px; border-radius:3px; margin-left:6px; }
+    .spell small { display:block; color:var(--muted); font-size:12px; margin-top:3px; }
+
+    .feature { background:var(--panel2); border:1px solid var(--border); padding:12px; border-radius:4px; margin-bottom:10px; }
+    .feature-top { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+    .feature p { margin:6px 0 0; font-size:13px; color:var(--muted); line-height:1.45; }
+
+    .lang-list { display:flex; flex-wrap:wrap; gap:8px; }
+    .lang-chip { background:var(--panel2); border:1px solid var(--border); padding:6px 10px; border-radius:4px; font-size:12px; display:flex; align-items:center; gap:8px; }
+    .lang-chip span { color:var(--muted); font-size:11px; }
+
+    .coin-grid { display:grid; grid-template-columns:repeat(5, 1fr); gap:6px; text-align:center; }
+    .coin-box { background:var(--panel2); border:1px solid var(--border); padding:8px 4px; border-radius:4px; }
+    .coin-box b { display:block; font-size:10px; color:var(--gold); }
+    .coin-total { display:flex; justify-content:space-between; font-size:12px; margin-top:8px; padding:6px 10px; background:var(--panel2); border-radius:4px; color:var(--gold2); }
+    .equipment { width:100%; border-collapse:collapse; font-size:13px; }
+    .equipment th { text-align:left; font-size:11px; color:var(--gold); border-bottom:1px solid var(--border); padding:6px; }
+    .equipment td { padding:8px 6px; border-bottom:1px solid rgba(255,255,255,.05); }
+    .log { background:var(--panel2); border:1px solid var(--border); padding:10px; height:150px; overflow-y:auto; font-size:12px; color:var(--muted); border-radius:4px; display:flex; flex-direction:column; gap:6px; }
+
+    /* Modal */
+    .modal-backdrop { position:fixed; inset:0; background:rgba(0,0,0,.78); display:none; align-items:center; justify-content:center; z-index:999; padding:16px; }
+    .modal-backdrop.open { display:flex; }
+    .modal-box { background:var(--panel); border:1px solid var(--gold); border-radius:6px; width:100%; max-width:480px; padding:24px; box-shadow:0 20px 50px rgba(0,0,0,.7); }
+    .modal-head { display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--border); padding-bottom:10px; margin-bottom:16px; }
+    .modal-head h3 { font-family:Cinzel,serif; margin:0; color:var(--gold2); font-size:16px; }
+    .field-group { margin-bottom:12px; }
+    .field-group label { display:block; font-size:11px; text-transform:uppercase; color:var(--gold); margin-bottom:4px; }
+    .field-group input, .field-group textarea, .field-group select {
+      width:100%; background:var(--panel2); border:1px solid #485661; color:var(--text); padding:8px 10px; border-radius:4px; font-family:inherit; font-size:13px;
+    }
+    .modal-footer { display:flex; justify-content:flex-end; gap:10px; margin-top:16px; }
+
+    /* Toast */
+    .toast { position:fixed; bottom:20px; right:20px; background:var(--success); color:#fff; padding:10px 18px; border-radius:4px; font-size:13px; font-weight:600; display:none; z-index:1000; }
+    @media (max-width: 1024px) { .hero, .layout { grid-template-columns:1fr; } }
+  </style>
+</head>
+<body>
+<div class="app">
+  <!-- BARRA SUPERIOR -->
+  <header class="topbar">
+    <div class="brand">
+      {% if edit_mode %}
+        <input type="text" id="f-titulo_campanha" class="inline-input" value="{{ p.titulo_campanha }}" style="width:320px;">
+      {% else %}
+        {{ p.titulo_campanha }}
+      {% endif %}
+    </div>
+    <div class="top-right">
+      {% if edit_mode %}
+        <input type="text" id="f-ato_campanha" class="inline-input" value="{{ p.ato_campanha }}" style="width:150px;">
+        <button type="button" class="pill-btn save-btn" onclick="salvarTudo()">✓ Salvar Alterações</button>
+        <a href="{% url 'ficha_detalhe' p.pk %}" class="pill-btn">Sair do Modo Edição</a>
+      {% else %}
+        <span>{{ p.ato_campanha }}</span>
+        <a href="{% url 'lista_personagens' %}" class="pill-btn">Todos Personagens</a>
+        <a href="{% url 'editar_personagem' p.pk %}" class="pill-btn active-edit">✎ Editar Ficha</a>
+        <button type="button" class="pill-btn" onclick="window.print()">Imprimir</button>
+      {% endif %}
+    </div>
+  </header>
+
+  <!-- CABEÇALHO DO PERSONAGEM (HERO) -->
+  <section class="hero">
+    <div class="portrait">
+      {% if p.imagem_ativa %}
+        <img id="portrait-img" src="{{ p.imagem_ativa }}" alt="{{ p.nome }}">
+      {% else %}
+        <img id="portrait-img" src="" alt="" style="display:none;">
+      {% endif %}
+      <div class="portrait-overlay"></div>
+
+      <div class="portrait-tools">
+        {% if edit_mode %}
+          <button type="button" class="panel-action-btn" onclick="abrirModalFoto()">📷 Alterar Foto</button>
+        {% endif %}
+      </div>
+
+      <div class="portrait-caption">
+        {% if edit_mode %}
+          <input type="text" id="f-eyebrow" class="inline-input" value="{{ p.eyebrow }}" placeholder="Subtítulo superior" style="font-size:11px; margin-bottom:4px;">
+          <input type="text" id="f-nome" class="inline-input title-input" value="{{ p.nome }}" placeholder="Nome do Personagem">
+          <input type="text" id="f-subtitulo" class="inline-input" value="{{ p.subtitulo }}" placeholder="Descrição curta">
+        {% else %}
+          <div class="eyebrow">{{ p.eyebrow }}</div>
+          <h1>{{ p.nome }}</h1>
+          <div class="subtitle">{{ p.subtitulo }}</div>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="hero-info">
+      <div class="identity">
+        <div class="meta-grid">
+          <div class="meta">
+            <label>Espécie / Raça</label>
+            {% if edit_mode %}<input type="text" id="f-raca" class="inline-input" value="{{ p.raca }}">{% else %}<strong>{{ p.raca }}</strong>{% endif %}
+          </div>
+          <div class="meta">
+            <label>Classe & Nível</label>
+            {% if edit_mode %}
+              <div style="display:flex; gap:4px;">
+                <input type="text" id="f-classe_nivel" class="inline-input" value="{{ p.classe_nivel }}">
+                <input type="number" id="f-nivel" class="inline-input num-sm" value="{{ p.nivel }}" min="1" max="20" title="Nível numérico (calcula proficiência)">
+              </div>
+            {% else %}
+              <strong>{{ p.classe_nivel }}</strong>
+            {% endif %}
+          </div>
+          <div class="meta">
+            <label>Antecedente</label>
+            {% if edit_mode %}<input type="text" id="f-antecedente" class="inline-input" value="{{ p.antecedente }}">{% else %}<strong>{{ p.antecedente }}</strong>{% endif %}
+          </div>
+          <div class="meta">
+            <label>Alinhamento</label>
+            {% if edit_mode %}<input type="text" id="f-alinhamento" class="inline-input" value="{{ p.alinhamento }}">{% else %}<strong>{{ p.alinhamento }}</strong>{% endif %}
+          </div>
+        </div>
+      </div>
+
+      <div class="vitals">
+        <div class="vital">
+          <div class="vital-top">
+            <span>Pontos de Vida</span>
+            <span>Bônus Prof. +<span id="prof-display">{{ p.bonus_proficiencia }}</span></span>
+          </div>
+          {% if edit_mode %}
+            <div style="display:flex; align-items:center; gap:6px; margin:8px 0;">
+              <input type="number" id="f-pv_atual" class="inline-input num-sm" value="{{ p.pv_atual }}">
+              <span>/</span>
+              <input type="number" id="f-pv_max" class="inline-input num-sm" value="{{ p.pv_max }}">
+              <small style="color:var(--muted)">PV Atual / Máx</small>
+            </div>
+          {% else %}
+            <strong id="pv-display">{{ p.pv_atual }} <small>/ {{ p.pv_max }}</small></strong>
+            <div class="bar"><span id="pv-bar" style="width:{{ p.percentual_pv }}%"></span></div>
+            <div class="controls">
+              <button class="mini" onclick="alterarPV(-5)">-5</button>
+              <button class="mini" onclick="alterarPV(-1)">-1</button>
+              <button class="mini" onclick="alterarPV(1)">+1</button>
+              <button class="mini" onclick="alterarPV(5)">+5</button>
+            </div>
+          {% endif %}
+        </div>
+
+        <div class="vital">
+          <div class="vital-top"><span>Classe de Armadura</span></div>
+          {% if edit_mode %}
+            <input type="number" id="f-ca" class="inline-input" value="{{ p.ca }}" style="font-size:20px; font-weight:700; margin-top:8px;">
+          {% else %}
+            <strong>{{ p.ca }}</strong>
+          {% endif %}
+        </div>
+
+        <div class="vital">
+          <div class="vital-top"><span>Iniciativa / Desl.</span></div>
+          {% if edit_mode %}
+            <div style="display:flex; gap:6px; margin-top:8px;">
+              <input type="number" id="f-iniciativa_bonus" class="inline-input num-sm" value="{{ p.iniciativa_bonus }}" title="Iniciativa">
+              <input type="text" id="f-deslocamento" class="inline-input" value="{{ p.deslocamento }}" title="Deslocamento">
+            </div>
+          {% else %}
+            <strong>+{{ p.iniciativa_bonus }} <small>· {{ p.deslocamento }}</small></strong>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CORPO PRINCIPAL (3 COLUNAS) -->
+  <main class="layout">
+    <!-- COLUNA 1: ATRIBUTOS, SALVAGUARDAS E PERÍCIAS -->
+    <div class="column">
+      <section class="panel">
+        <div class="panel-head"><h2>Atributos</h2></div>
+        <div class="ability-grid">
+          <div class="ability">
+            <b>FOR</b>
+            {% if edit_mode %}<input type="number" id="f-forca" class="inline-input num-sm" value="{{ p.forca }}">{% else %}<strong>{{ p.forca }}</strong>{% endif %}
+            <em id="mod-forca">{{ p.mod_for|stringformat:"+d" }}</em>
+          </div>
+          <div class="ability">
+            <b>DES</b>
+            {% if edit_mode %}<input type="number" id="f-destreza" class="inline-input num-sm" value="{{ p.destreza }}">{% else %}<strong>{{ p.destreza }}</strong>{% endif %}
+            <em id="mod-destreza">{{ p.mod_des|stringformat:"+d" }}</em>
+          </div>
+          <div class="ability">
+            <b>CON</b>
+            {% if edit_mode %}<input type="number" id="f-constituicao" class="inline-input num-sm" value="{{ p.constituicao }}">{% else %}<strong>{{ p.constituicao }}</strong>{% endif %}
+            <em id="mod-constituicao">{{ p.mod_con|stringformat:"+d" }}</em>
+          </div>
+          <div class="ability">
+            <b>INT</b>
+            {% if edit_mode %}<input type="number" id="f-inteligencia" class="inline-input num-sm" value="{{ p.inteligencia }}">{% else %}<strong>{{ p.inteligencia }}</strong>{% endif %}
+            <em id="mod-inteligencia">{{ p.mod_int|stringformat:"+d" }}</em>
+          </div>
+          <div class="ability">
+            <b>SAB</b>
+            {% if edit_mode %}<input type="number" id="f-sabedoria" class="inline-input num-sm" value="{{ p.sabedoria }}">{% else %}<strong>{{ p.sabedoria }}</strong>{% endif %}
+            <em id="mod-sabedoria">{{ p.mod_sab|stringformat:"+d" }}</em>
+          </div>
+          <div class="ability">
+            <b>CAR</b>
+            {% if edit_mode %}<input type="number" id="f-carisma" class="inline-input num-sm" value="{{ p.carisma }}">{% else %}<strong>{{ p.carisma }}</strong>{% endif %}
+            <em id="mod-carisma">{{ p.mod_car|stringformat:"+d" }}</em>
+          </div>
+        </div>
+
+        <!-- SALVAGUARDAS COM ESTRUTURA IDÊNTICA ÀS PERÍCIAS -->
+        <h3>Salvaguardas</h3>
+        <div class="save-grid">
+          {% for nome, sigla, bonus, prof, campo in salvaguardas %}
+          <div class="skill {% if prof %}is-proficient{% endif %}" id="save-row-{{ campo }}">
+            <div class="skill-left">
+              <input type="checkbox" class="skill-check" {% if prof %}checked{% endif %}
+                     onchange="toggleSalvaguarda('{{ campo }}')">
+              <span class="skill-name">{{ nome }}</span>
+              <span class="skill-attr">{{ sigla }}</span>
+            </div>
+            <span class="skill-bonus" id="save-bonus-{{ campo }}">{{ bonus|stringformat:"+d" }}</span>
+          </div>
+          {% endfor %}
+        </div>
+
+        <!-- PERÍCIAS -->
+        <h3>Perícias</h3>
+        <div class="skill-list">
+          {% for pericia in p.pericias.all %}
+          <div class="skill {% if pericia.proficiente %}is-proficient{% endif %}" id="pericia-row-{{ pericia.id }}">
+            <div class="skill-left">
+              <input type="checkbox" class="skill-check" {% if pericia.proficiente %}checked{% endif %}
+                     onchange="togglePericia({{ pericia.id }})">
+              <span class="skill-name">{{ pericia.nome }}</span>
+              <span class="skill-attr">{{ pericia.atributo }}</span>
+            </div>
+            <span class="skill-bonus" id="pericia-bonus-{{ pericia.id }}">{{ pericia.bonus|stringformat:"+d" }}</span>
+          </div>
+          {% endfor %}
+        </div>
+      </section>
+    </div>
+
+    <!-- COLUNA 2: AÇÕES, GRIMÓRIO E IDIOMAS -->
+    <div class="column">
+      <!-- AÇÕES DE COMBATE -->
+      <section class="panel">
+        <div class="panel-head">
+          <h2>Ações de Combate</h2>
+          {% if edit_mode %}
+            <button type="button" class="panel-action-btn" onclick="abrirModal('acao', 'criar')">+ Ação</button>
+          {% endif %}
+        </div>
+        <div class="action-grid">
+          {% for acao in p.acoes.all %}
+          <div class="action" {% if not edit_mode %}onclick="rolarDado('{{ acao.nome }}', '{{ acao.formula_dado }}')"{% endif %}>
+            <span class="symbol">{{ acao.simbolo }}</span>
+            <b>{{ acao.nome }}</b>
+            <small>{{ acao.descricao }} ({{ acao.formula_dado }})</small>
+            {% if edit_mode %}
+            <div style="margin-top:8px; display:flex; gap:6px;">
+              <button type="button" class="mini"
+                onclick='abrirModal("acao", "editar", {id:{{ acao.id }}, simbolo:"{{ acao.simbolo|escapejs }}", nome:"{{ acao.nome|escapejs }}", descricao:"{{ acao.descricao|escapejs }}", formula_dado:"{{ acao.formula_dado|escapejs }}"})'>Editar</button>
+              <button type="button" class="mini danger" onclick="excluirItem('acao', {{ acao.id }})">Excluir</button>
+            </div>
+            {% endif %}
+          </div>
+          {% empty %}
+            <small style="color:var(--muted)">Nenhuma ação cadastrada.</small>
+          {% endfor %}
+        </div>
+      </section>
+
+      <!-- GRIMÓRIO & MAGIAS -->
+      <section class="panel">
+        <div class="panel-head">
+          <h2>Grimório & Magias</h2>
+          {% if edit_mode %}
+            <button type="button" class="panel-action-btn" onclick="abrirModal('magia', 'criar')">+ Magia</button>
+          {% endif %}
+        </div>
+        {% for magia in p.magias.all %}
+        <div class="spell">
+          <div>
+            <b>{{ magia.nome }} <span class="spell-badge">{% if magia.nivel == 0 %}Truque{% else %}{{ magia.nivel }}º Círculo{% endif %}</span></b>
+            <small>{{ magia.escola }} · {{ magia.tempo_conjuracao }} · {{ magia.alcance }}</small>
+            {% if magia.descricao %}<small style="color:#d2cfc4;">{{ magia.descricao }}</small>{% endif %}
+          </div>
+          {% if edit_mode %}
+          <div style="display:flex; gap:6px; flex-shrink:0;">
+            <button type="button" class="mini"
+              onclick='abrirModal("magia", "editar", {id:{{ magia.id }}, nome:"{{ magia.nome|escapejs }}", nivel:{{ magia.nivel }}, escola:"{{ magia.escola|escapejs }}", tempo_conjuracao:"{{ magia.tempo_conjuracao|escapejs }}", alcance:"{{ magia.alcance|escapejs }}", descricao:"{{ magia.descricao|escapejs }}"})'>Editar</button>
+            <button type="button" class="mini danger" onclick="excluirItem('magia', {{ magia.id }})">Excluir</button>
+          </div>
+          {% endif %}
+        </div>
+        {% empty %}
+          <small style="color:var(--muted)">Nenhuma magia registrada no grimório.</small>
+        {% endfor %}
+      </section>
+
+      <!-- IDIOMAS -->
+      <section class="panel">
+        <div class="panel-head">
+          <h2>Idiomas</h2>
+          {% if edit_mode %}
+            <button type="button" class="panel-action-btn" onclick="abrirModal('idioma', 'criar')">+ Idioma</button>
+          {% endif %}
+        </div>
+        <div class="lang-list">
+          {% for idioma in p.idiomas.all %}
+          <div class="lang-chip">
+            <div>
+              <strong>{{ idioma.nome }}</strong>
+              {% if idioma.alfabeto %}<span>({{ idioma.alfabeto }})</span>{% endif %}
+              {% if idioma.observacao %}<span>· {{ idioma.observacao }}</span>{% endif %}
+            </div>
+            {% if edit_mode %}
+              <button type="button" class="mini"
+                onclick='abrirModal("idioma", "editar", {id:{{ idioma.id }}, nome:"{{ idioma.nome|escapejs }}", alfabeto:"{{ idioma.alfabeto|escapejs }}", observacao:"{{ idioma.observacao|escapejs }}"})'>✎</button>
+              <button type="button" class="mini danger" onclick="excluirItem('idioma', {{ idioma.id }})">×</button>
+            {% endif %}
+          </div>
+          {% empty %}
+            <small style="color:var(--muted)">Nenhum idioma cadastrado.</small>
+          {% endfor %}
+        </div>
+      </section>
+    </div>
+
+    <!-- COLUNA 3: CARACTERÍSTICAS DE CLASSE, CARACTERÍSTICAS DE ESPÉCIE, EQUIPAMENTOS E LOG -->
+    <div class="column">
+      <!-- CONTAINER 1: CARACTERÍSTICAS DE CLASSE -->
+      <section class="panel">
+        <div class="panel-head">
+          <h2>Características de Classe</h2>
+          {% if edit_mode %}
+            <button type="button" class="panel-action-btn" onclick="abrirModal('car_classe', 'criar')">+ Classe</button>
+          {% endif %}
+        </div>
+        {% for car in p.caracteristicas_classe.all %}
+        <div class="feature">
+          <div class="feature-top">
+            <div>
+              <b>{{ car.titulo }}</b>
+              {% if car.nivel_obtido %}<span class="spell-badge">{{ car.nivel_obtido }}</span>{% endif %}
+            </div>
+            {% if edit_mode %}
+            <div style="display:flex; gap:6px;">
+              <button type="button" class="mini"
+                onclick='abrirModal("car_classe", "editar", {id:{{ car.id }}, titulo:"{{ car.titulo|escapejs }}", nivel_obtido:"{{ car.nivel_obtido|escapejs }}", descricao:"{{ car.descricao|escapejs }}"})'>Editar</button>
+              <button type="button" class="mini danger" onclick="excluirItem('car_classe', {{ car.id }})">Excluir</button>
+            </div>
+            {% endif %}
+          </div>
+          <p>{{ car.descricao }}</p>
+        </div>
+        {% empty %}
+          <small style="color:var(--muted)">Nenhuma característica de classe cadastrada.</small>
+        {% endfor %}
+      </section>
+
+      <!-- CONTAINER 2: CARACTERÍSTICAS DE ESPÉCIE -->
+      <section class="panel">
+        <div class="panel-head">
+          <h2>Características de Espécie</h2>
+          {% if edit_mode %}
+            <button type="button" class="panel-action-btn" onclick="abrirModal('car_especie', 'criar')">+ Espécie</button>
+          {% endif %}
+        </div>
+        {% for car in p.caracteristicas_especie.all %}
+        <div class="feature">
+          <div class="feature-top">
+            <b>{{ car.titulo }}</b>
+            {% if edit_mode %}
+            <div style="display:flex; gap:6px;">
+              <button type="button" class="mini"
+                onclick='abrirModal("car_especie", "editar", {id:{{ car.id }}, titulo:"{{ car.titulo|escapejs }}", descricao:"{{ car.descricao|escapejs }}"})'>Editar</button>
+              <button type="button" class="mini danger" onclick="excluirItem('car_especie', {{ car.id }})">Excluir</button>
+            </div>
+            {% endif %}
+          </div>
+          <p>{{ car.descricao }}</p>
+        </div>
+        {% empty %}
+          <small style="color:var(--muted)">Nenhuma característica de espécie cadastrada.</small>
+        {% endfor %}
+      </section>
+
+      <!-- EQUIPAMENTOS & TESOURO -->
+      <section class="panel">
+        <div class="panel-head">
+          <h2>Equipamentos & Tesouro</h2>
+          {% if edit_mode %}
+            <button type="button" class="panel-action-btn" onclick="abrirModal('item', 'criar')">+ Item</button>
+          {% endif %}
+        </div>
+        <div class="coin-grid">
+          <div class="coin-box">
+            <b>PC</b>
+            {% if edit_mode %}<input type="number" id="f-moeda_pc" class="inline-input num-coin" value="{{ p.moeda_pc }}" min="0">{% else %}<strong>{{ p.moeda_pc }}</strong>{% endif %}
+          </div>
+          <div class="coin-box">
+            <b>PP</b>
+            {% if edit_mode %}<input type="number" id="f-moeda_pp" class="inline-input num-coin" value="{{ p.moeda_pp }}" min="0">{% else %}<strong>{{ p.moeda_pp }}</strong>{% endif %}
+          </div>
+          <div class="coin-box">
+            <b>PE</b>
+            {% if edit_mode %}<input type="number" id="f-moeda_pe" class="inline-input num-coin" value="{{ p.moeda_pe }}" min="0">{% else %}<strong>{{ p.moeda_pe }}</strong>{% endif %}
+          </div>
+          <div class="coin-box">
+            <b>PO</b>
+            {% if edit_mode %}<input type="number" id="f-moeda_po" class="inline-input num-coin" value="{{ p.moeda_po }}" min="0">{% else %}<strong>{{ p.moeda_po }}</strong>{% endif %}
+          </div>
+          <div class="coin-box">
+            <b>PL</b>
+            {% if edit_mode %}<input type="number" id="f-moeda_pl" class="inline-input num-coin" value="{{ p.moeda_pl }}" min="0">{% else %}<strong>{{ p.moeda_pl }}</strong>{% endif %}
+          </div>
+        </div>
+        <div class="coin-total">
+          <span>Total convertido</span>
+          <strong id="total-po">{{ p.total_em_po }} PO</strong>
+        </div>
+
+        <table class="equipment" style="margin-top:12px;">
+          <thead>
+            <tr>
+              <th>Item</th>
+              <th>Qtd</th>
+              {% if edit_mode %}<th>Ações</th>{% endif %}
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in p.equipamentos.all %}
+            <tr>
+              <td>
+                <strong>{{ item.nome }}</strong>
+                {% if item.detalhes %}<br><small style="color:var(--muted)">{{ item.detalhes }}</small>{% endif %}
+              </td>
+              <td>{{ item.quantidade }}</td>
+              {% if edit_mode %}
+              <td style="white-space:nowrap;">
+                <button type="button" class="mini"
+                  onclick='abrirModal("item", "editar", {id:{{ item.id }}, nome:"{{ item.nome|escapejs }}", quantidade:{{ item.quantidade }}, peso:"{{ item.peso|escapejs }}", detalhes:"{{ item.detalhes|escapejs }}"})'>✎</button>
+                <button type="button" class="mini danger" onclick="excluirItem('item', {{ item.id }})">×</button>
+              </td>
+              {% endif %}
+            </tr>
+            {% empty %}
+              <tr><td colspan="3" style="color:var(--muted)">Mochila vazia.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </section>
+
+      <!-- REGISTRO DE SESSÃO -->
+      <section class="panel">
+        <div class="panel-head">
+          <h2>Registro de Sessão</h2>
+          <button type="button" class="panel-action-btn" onclick="limparLogs()">Limpar</button>
+        </div>
+        <div class="log" id="session-log">
+          {% for log in p.logs.all %}
+            <div>[{{ log.criado_em|date:"H:i" }}] {{ log.mensagem }}</div>
+          {% endfor %}
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+
+<!-- MODAL DINÂMICO PARA ADIÇÃO E EDIÇÃO -->
+<div class="modal-backdrop" id="crud-modal" onclick="if(event.target===this) fecharModal()">
+  <div class="modal-box">
+    <div class="modal-head">
+      <h3 id="modal-title">Adicionar</h3>
+      <button type="button" class="mini" onclick="fecharModal()">✕</button>
+    </div>
+    <form id="modal-form" onsubmit="submeterModal(event)">
+      <div id="modal-fields"></div>
+      <div class="modal-footer">
+        <button type="button" class="pill-btn" onclick="fecharModal()">Cancelar</button>
+        <button type="submit" class="pill-btn active-edit">Salvar</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- MODAL DE FOTO DO PERSONAGEM -->
+<div class="modal-backdrop" id="foto-modal" onclick="if(event.target===this) fecharModalFoto()">
+  <div class="modal-box">
+    <div class="modal-head">
+      <h3>Foto do Personagem</h3>
+      <button type="button" class="mini" onclick="fecharModalFoto()">✕</button>
+    </div>
+    <form id="foto-form" onsubmit="salvarFoto(event)">
+      <div class="field-group">
+        <label>Enviar arquivo de imagem (Upload)</label>
+        <input type="file" id="foto-file" accept="image/*">
+      </div>
+      <div class="field-group">
+        <label>Ou colar URL de uma imagem</label>
+        <input type="url" id="foto-url" value="{{ p.retrato_url|default:'' }}" placeholder="https://exemplo.com/retrato.png">
+      </div>
+      <div class="modal-footer" style="justify-content:space-between;">
+        <button type="button" class="mini danger" onclick="excluirFoto()">🗑 Remover Foto Atual</button>
+        <div style="display:flex; gap:8px;">
+          <button type="button" class="pill-btn" onclick="fecharModalFoto()">Cancelar</button>
+          <button type="submit" class="pill-btn active-edit">Aplicar Foto</button>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="toast" id="toast">Alterações salvas!</div>
+
+<script>
+const CSRF = '{{ csrf_token }}';
+const PK = {{ p.pk }};
+let modalState = { tipo: '', operacao: 'criar', id: null };
+
+function mostrarToast(texto) {
+  const t = document.getElementById('toast');
+  t.textContent = texto;
+  t.style.display = 'block';
+  setTimeout(() => t.style.display = 'none', 2600);
+}
+
+// --- SALVAR TODOS OS CAMPOS INLINE DA FICHA ---
+async function salvarTudo() {
+  const campos = [
+    'titulo_campanha', 'ato_campanha', 'eyebrow', 'nome', 'subtitulo',
+    'raca', 'classe_nivel', 'nivel', 'antecedente', 'alinhamento',
+    'pv_atual', 'pv_max', 'ca', 'iniciativa_bonus', 'deslocamento',
+    'forca', 'destreza', 'constituicao', 'inteligencia', 'sabedoria', 'carisma',
+    'moeda_pc', 'moeda_pp', 'moeda_pe', 'moeda_po', 'moeda_pl'
+  ];
+  const payload = {};
+  campos.forEach(c => {
+    const el = document.getElementById(`f-${c}`);
+    if (el) payload[c] = el.value;
+  });
+
+  const res = await fetch(`/api/personagem/${PK}/salvar-geral/`, {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json', 'X-CSRFToken': CSRF},
+    body: JSON.stringify(payload)
+  });
+  const data = await res.json();
+  if (data.status === 'ok') {
+    document.getElementById('prof-display').textContent = data.bonus_proficiencia;
+    document.getElementById('total-po').textContent = `${data.total_em_po} PO`;
+    for (const [attr, mod] of Object.entries(data.mods)) {
+      const el = document.getElementById(`mod-${attr}`);
+      if (el) el.textContent = mod >= 0 ? `+${mod}` : mod;
+    }
+    mostrarToast('✓ Ficha atualizada com sucesso!');
+  }
+}
+
+// --- MODAL DE FOTO ---
+function abrirModalFoto() { document.getElementById('foto-modal').classList.add('open'); }
+function fecharModalFoto() { document.getElementById('foto-modal').classList.remove('open'); }
+
+async function salvarFoto(e) {
+  e.preventDefault();
+  const fd = new FormData();
+  fd.append('acao', 'salvar');
+  const fileInput = document.getElementById('foto-file');
+  const urlInput = document.getElementById('foto-url');
+  if (fileInput.files.length > 0) {
+    fd.append('retrato', fileInput.files[0]);
+  }
+  fd.append('retrato_url', urlInput.value);
+
+  const res = await fetch(`/api/personagem/${PK}/foto/`, {
+    method: 'POST',
+    headers: {'X-CSRFToken': CSRF},
+    body: fd
+  });
+  const data = await res.json();
+  const img = document.getElementById('portrait-img');
+  if (data.imagem_url) {
+    img.src = data.imagem_url;
+    img.style.display = 'block';
+  }
+  fecharModalFoto();
+  mostrarToast('📷 Foto atualizada!');
+}
+
+async function excluirFoto() {
+  const fd = new FormData();
+  fd.append('acao', 'excluir');
+  await fetch(`/api/personagem/${PK}/foto/`, {
+    method: 'POST',
+    headers: {'X-CSRFToken': CSRF},
+    body: fd
+  });
+  const img = document.getElementById('portrait-img');
+  img.src = '';
+  img.style.display = 'none';
+  document.getElementById('foto-url').value = '';
+  fecharModalFoto();
+  mostrarToast('Foto removida.');
+}
+
+// --- MODAIS DINÂMICOS PARA AÇÕES, MAGIAS, IDIOMAS, CARACTERÍSTICAS E ITENS ---
+const SCHEMAS = {
+  acao: {
+    titulo: 'Ação de Combate',
+    fields: [
+      {name: 'simbolo', label: 'Símbolo / Ícone', type: 'text', default: '⚔'},
+      {name: 'nome', label: 'Nome da Ação', type: 'text', required: true},
+      {name: 'descricao', label: 'Descrição / Alcance / Dano', type: 'text', required: true},
+      {name: 'formula_dado', label: 'Fórmula de Rolagem (ex: 1d20+5)', type: 'text', default: '1d20+5'}
+    ]
+  },
+  magia: {
+    titulo: 'Magia / Truque',
+    fields: [
+      {name: 'nome', label: 'Nome da Magia', type: 'text', required: true},
+      {name: 'nivel', label: 'Círculo (0 = Truque)', type: 'number', default: 1},
+      {name: 'escola', label: 'Escola de Magia', type: 'text', default: 'Adivinhação'},
+      {name: 'tempo_conjuracao', label: 'Tempo de Conjuração', type: 'text', default: '1 Ação'},
+      {name: 'alcance', label: 'Alcance', type: 'text', default: '18m'},
+      {name: 'descricao', label: 'Efeito / Descrição', type: 'textarea'}
+    ]
+  },
+  idioma: {
+    titulo: 'Idioma',
+    fields: [
+      {name: 'nome', label: 'Idioma', type: 'text', required: true},
+      {name: 'alfabeto', label: 'Alfabeto', type: 'text', default: 'Comum'},
+      {name: 'observacao', label: 'Origem / Observação', type: 'text', placeholder: 'Ex: Nativo, Antecedente...'}
+    ]
+  },
+  car_classe: {
+    titulo: 'Característica de Classe',
+    fields: [
+      {name: 'titulo', label: 'Título da Característica', type: 'text', required: true},
+      {name: 'nivel_obtido', label: 'Classe / Nível', type: 'text', default: 'Nível 1'},
+      {name: 'descricao', label: 'Descrição', type: 'textarea', required: true}
+    ]
+  },
+  car_especie: {
+    titulo: 'Característica de Espécie',
+    fields: [
+      {name: 'titulo', label: 'Título da Característica', type: 'text', required: true},
+      {name: 'descricao', label: 'Descrição', type: 'textarea', required: true}
+    ]
+  },
+  item: {
+    titulo: 'Item / Equipamento',
+    fields: [
+      {name: 'nome', label: 'Nome do Item', type: 'text', required: true},
+      {name: 'quantidade', label: 'Quantidade', type: 'number', default: 1},
+      {name: 'peso', label: 'Peso', type: 'text', default: '0,5 kg'},
+      {name: 'detalhes', label: 'Detalhes / Propriedades', type: 'text'}
+    ]
+  }
+};
+
+function abrirModal(tipo, operacao, dados = {}) {
+  modalState = { tipo, operacao, id: dados.id || null };
+  const schema = SCHEMAS[tipo];
+  document.getElementById('modal-title').textContent = `${operacao === 'criar' ? 'Adicionar' : 'Editar'} ${schema.titulo}`;
+
+  const container = document.getElementById('modal-fields');
+  container.innerHTML = '';
+  schema.fields.forEach(f => {
+    const val = dados[f.name] !== undefined ? dados[f.name] : (f.default !== undefined ? f.default : '');
+    const req = f.required ? 'required' : '';
+    let inputHtml = '';
+    if (f.type === 'textarea') {
+      inputHtml = `<textarea name="${f.name}" rows="3" ${req}>${val}</textarea>`;
+    } else {
+      inputHtml = `<input type="${f.type}" name="${f.name}" value="${String(val).replace(/"/g, '&quot;')}" placeholder="${f.placeholder || ''}" ${req}>`;
+    }
+    container.innerHTML += `<div class="field-group"><label>${f.label}</label>${inputHtml}</div>`;
+  });
+
+  document.getElementById('crud-modal').classList.add('open');
+}
+
+function fecharModal() {
+  document.getElementById('crud-modal').classList.remove('open');
+}
+
+async function submeterModal(e) {
+  e.preventDefault();
+  const form = document.getElementById('modal-form');
+  const formData = new FormData(form);
+  const payload = { operacao: modalState.operacao, id: modalState.id };
+  formData.forEach((v, k) => payload[k] = v);
+
+  const res = await fetch(`/api/personagem/${PK}/crud/${modalState.tipo}/`, {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json', 'X-CSRFToken': CSRF},
+    body: JSON.stringify(payload)
+  });
+  if (res.ok) {
+    location.reload();
+  }
+}
+
+async function excluirItem(tipo, id) {
+  if (!confirm('Deseja realmente excluir este item?')) return;
+  const res = await fetch(`/api/personagem/${PK}/crud/${tipo}/`, {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json', 'X-CSRFToken': CSRF},
+    body: JSON.stringify({ operacao: 'excluir', id })
+  });
+  if (res.ok) {
+    location.reload();
+  }
+}
+
+// --- PV, SALVAGUARDAS, PERÍCIAS E DADOS ---
+async function alterarPV(delta) {
+  const res = await fetch(`/api/personagem/${PK}/pv/`, {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json', 'X-CSRFToken': CSRF},
+    body: JSON.stringify({delta})
+  });
+  const data = await res.json();
+  document.getElementById('pv-display').innerHTML = `${data.pv_atual} <small>/ ${data.pv_max}</small>`;
+  document.getElementById('pv-bar').style.width = `${data.percentual}%`;
+}
+
+async function toggleSalvaguarda(campo) {
+  const res = await fetch(`/api/personagem/${PK}/salvaguarda/`, {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json', 'X-CSRFToken': CSRF},
+    body: JSON.stringify({campo})
+  });
+  const data = await res.json();
+  const sinal = data.bonus >= 0 ? `+${data.bonus}` : data.bonus;
+  document.getElementById(`save-bonus-${campo}`).textContent = sinal;
+  document.getElementById(`save-row-${campo}`).classList.toggle('is-proficient', data.proficiente);
+}
+
+async function togglePericia(periciaId) {
+  const res = await fetch(`/api/personagem/${PK}/pericia/${periciaId}/`, {
+    method: 'POST',
+    headers: {'X-CSRFToken': CSRF}
+  });
+  const data = await res.json();
+  const sinal = data.bonus >= 0 ? `+${data.bonus}` : data.bonus;
+  document.getElementById(`pericia-bonus-${periciaId}`).textContent = sinal;
+  document.getElementById(`pericia-row-${periciaId}`).classList.toggle('is-proficient', data.proficiente);
+}
+
+async function rolarDado(nome, formula) {
+  const match = formula.match(/(\d+)d(\d+)([+-]\d+)?/);
+  if (!match) return;
+  const qtd = parseInt(match[1]), faces = parseInt(match[2]), mod = parseInt(match[3] || 0);
+  let soma = 0;
+  for (let i = 0; i < qtd; i++) soma += Math.floor(Math.random() * faces) + 1;
+  const total = soma + mod;
+  const msg = `Rolou ${nome} (${formula}): [${soma}] ${mod >= 0 ? '+'+mod : mod} = ${total}`;
+
+  await fetch(`/api/personagem/${PK}/log/`, {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json', 'X-CSRFToken': CSRF},
+    body: JSON.stringify({mensagem: msg})
+  });
+  const logBox = document.getElementById('session-log');
+  logBox.innerHTML = `<div>[Agora] ${msg}</div>` + logBox.innerHTML;
+}
+
+async function limparLogs() {
+  await fetch(`/api/personagem/${PK}/log/limpar/`, {
+    method: 'POST',
+    headers: {'X-CSRFToken': CSRF}
+  });
+  document.getElementById('session-log').innerHTML = '';
+}
+</script>
+</body>
+</html>

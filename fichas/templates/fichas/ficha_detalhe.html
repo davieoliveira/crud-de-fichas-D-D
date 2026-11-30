@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <title>{{ p.nome }} — Ficha de Personagem</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root { --bg:#090b0e; --panel:#151c22; --panel2:#0c1115; --gold:#c6a66b; --gold2:#e2c58c; --text:#e8e5dc; --muted:#9ba6ad; --border:rgba(198,166,107,.28); }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--bg); color:var(--text); font-family:Inter,sans-serif; padding:24px; }
+    .app { max-width:1360px; margin:auto; }
+    .topbar { display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--border); padding-bottom:14px; margin-bottom:20px; }
+    .brand { font-family:Cinzel,serif; color:var(--gold2); font-weight:700; letter-spacing:.08em; }
+    .top-right { display:flex; gap:10px; align-items:center; font-size:13px; }
+    .pill-btn { background:var(--panel); border:1px solid var(--border); color:var(--gold2); padding:6px 14px; border-radius:4px; cursor:pointer; font-size:12px; }
+    .hero { display:grid; grid-template-columns:280px 1fr; gap:20px; background:var(--panel); border:1px solid var(--border); border-radius:6px; padding:20px; margin-bottom:20px; }
+    .portrait { background:var(--panel2); border:1px solid var(--border); border-radius:4px; padding:16px; display:flex; flex-direction:column; justify-content:flex-end; min-height:200px; position:relative; overflow:hidden; }
+    .portrait img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; opacity:.45; }
+    .portrait-caption { position:relative; z-index:2; }
+    .eyebrow { color:var(--gold); font-size:11px; text-transform:uppercase; letter-spacing:.1em; }
+    .portrait h1 { font-family:Cinzel,serif; margin:4px 0; font-size:28px; color:#fff; }
+    .subtitle { font-size:12px; color:var(--muted); }
+    .hero-info { display:flex; flex-direction:column; justify-content:space-between; gap:16px; }
+    .meta-grid { display:grid; grid-template-columns:repeat(4, 1fr); gap:12px; }
+    .meta { background:var(--panel2); border:1px solid var(--border); padding:10px 14px; border-radius:4px; }
+    .meta label { display:block; font-size:10px; text-transform:uppercase; color:var(--gold); margin-bottom:4px; }
+    .vitals { display:grid; grid-template-columns:2fr 1fr 1fr; gap:12px; }
+    .vital { background:var(--panel2); border:1px solid var(--border); padding:14px; border-radius:4px; }
+    .vital-top { display:flex; justify-content:space-between; font-size:11px; color:var(--muted); text-transform:uppercase; }
+    .vital strong { display:block; font-size:26px; margin:6px 0; color:var(--gold2); }
+    .bar { height:6px; background:#222c35; border-radius:3px; overflow:hidden; margin-bottom:8px; }
+    .bar span { display:block; height:100%; background:#489e6b; transition:width .25s; }
+    .controls { display:flex; gap:6px; }
+    .mini { background:var(--panel); border:1px solid var(--border); color:var(--text); padding:3px 8px; border-radius:3px; cursor:pointer; font-size:11px; }
+    .layout { display:grid; grid-template-columns:320px 1fr 360px; gap:20px; }
+    .column { display:flex; flex-direction:column; gap:20px; }
+    .panel { background:var(--panel); border:1px solid var(--border); border-radius:6px; padding:18px; }
+    .panel-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; border-bottom:1px solid var(--border); padding-bottom:8px; }
+    .panel h2 { font-family:Cinzel,serif; font-size:15px; color:var(--gold2); margin:0; text-transform:uppercase; letter-spacing:.06em; }
+    .panel h3 { font-size:12px; color:var(--gold); text-transform:uppercase; margin:16px 0 8px; }
+    .panel-action-btn { background:rgba(198,166,107,.15); border:1px solid var(--gold); color:var(--gold2); padding:4px 10px; border-radius:3px; font-size:11px; cursor:pointer; }
+    .ability-grid { display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; }
+    .ability { background:var(--panel2); border:1px solid var(--border); text-align:center; padding:10px 6px; border-radius:4px; }
+    .ability b { display:block; font-size:11px; color:var(--gold); }
+    .ability strong { display:block; font-size:20px; margin:4px 0; }
+    .ability em { font-style:normal; font-size:12px; color:var(--muted); }
+    .save-grid, .skill-list { display:flex; flex-direction:column; gap:4px; }
+    .skill { display:flex; justify-content:space-between; align-items:center; padding:5px 8px; background:var(--panel2); border-radius:3px; font-size:13px; }
+    .skill.is-proficient { border-left:3px solid var(--gold); }
+    .skill-left { display:flex; align-items:center; gap:6px; }
+    .skill-attr { font-size:10px; color:var(--muted); }
+    .skill-bonus { font-weight:700; color:var(--gold2); }
+    .action-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+    .action { background:var(--panel2); border:1px solid var(--border); padding:12px; border-radius:4px; cursor:pointer; }
+    .action:hover { border-color:var(--gold); }
+    .action .symbol { color:var(--gold); margin-right:6px; }
+    .action small { display:block; color:var(--muted); margin-top:4px; font-size:12px; }
+    .spell { display:flex; justify-content:space-between; align-items:center; background:var(--panel2); border:1px solid var(--border); padding:10px 12px; border-radius:4px; margin-bottom:8px; }
+    .spell-badge { background:rgba(198,166,107,.2); color:var(--gold2); font-size:10px; padding:2px 6px; border-radius:3px; margin-left:6px; }
+    .spell small { display:block; color:var(--muted); font-size:12px; margin-top:3px; }
+    .feature { background:var(--panel2); border:1px solid var(--border); padding:12px; border-radius:4px; margin-bottom:10px; }
+    .feature p { margin:6px 0 0; font-size:13px; color:var(--muted); line-height:1.45; }
+    .coin-grid { display:grid; grid-template-columns:repeat(5, 1fr); gap:6px; text-align:center; }
+    .coin-box { background:var(--panel2); border:1px solid var(--border); padding:8px 4px; border-radius:4px; }
+    .coin-box b { display:block; font-size:10px; color:var(--gold); }
+    .coin-total { display:flex; justify-content:space-between; font-size:12px; margin-top:8px; padding:6px 10px; background:var(--panel2); border-radius:4px; color:var(--gold2); }
+    .equipment { width:100%; border-collapse:collapse; font-size:13px; }
+    .equipment th { text-align:left; font-size:11px; color:var(--gold); border-bottom:1px solid var(--border); padding:6px; }
+    .equipment td { padding:8px 6px; border-bottom:1px solid rgba(255,255,255,.05); }
+    .log { background:var(--panel2); border:1px solid var(--border); padding:10px; height:160px; overflow-y:auto; font-size:12px; color:var(--muted); border-radius:4px; display:flex; flex-direction:column; gap:6px; }
+    @media (max-width: 1024px) { .hero, .layout { grid-template-columns:1fr; } }
+  </style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">{{ p.titulo_campanha }}</div>
+    <div class="top-right">
+      <span>{{ p.ato_campanha }}</span>
+      <a href="{% url 'lista_personagens' %}" class="pill-btn" style="text-decoration:none">Todos Personagens</a>
+      <a href="{% url 'editar_personagem' p.pk %}" class="pill-btn" style="text-decoration:none">Editar Dados Gerais</a>
+      <button type="button" class="pill-btn" onclick="window.print()">Imprimir</button>
+    </div>
+  </header>
+
+  <section class="hero">
+    <div class="portrait">
+      {% if p.retrato %}
+        <img src="{{ p.retrato.url }}" alt="{{ p.nome }}">
+      {% elif p.retrato_url %}
+        <img src="{{ p.retrato_url }}" alt="{{ p.nome }}">
+      {% endif %}
+      <div class="portrait-caption">
+        <div class="eyebrow">{{ p.eyebrow }}</div>
+        <h1>{{ p.nome }}</h1>
+        <div class="subtitle">{{ p.subtitulo }}</div>
+      </div>
+    </div>
+
+    <div class="hero-info">
+      <div class="identity">
+        <div class="meta-grid">
+          <div class="meta"><label>Raça</label><strong>{{ p.raca }}</strong></div>
+          <div class="meta"><label>Classe & Nível</label><strong>{{ p.classe_nivel }}</strong></div>
+          <div class="meta"><label>Antecedente</label><strong>{{ p.antecedente }}</strong></div>
+          <div class="meta"><label>Alinhamento</label><strong>{{ p.alinhamento }}</strong></div>
+        </div>
+      </div>
+
+      <div class="vitals">
+        <div class="vital">
+          <div class="vital-top"><span>Pontos de Vida</span><span>Bônus Prof. +{{ p.bonus_proficiencia }}</span></div>
+          <strong id="pv-display">{{ p.pv_atual }} <small>/ {{ p.pv_max }}</small></strong>
+          <div class="bar"><span id="pv-bar" style="width:{{ p.percentual_pv }}%"></span></div>
+          <div class="controls">
+            <button class="mini" onclick="alterarPV(-5)">-5</button>
+            <button class="mini" onclick="alterarPV(-1)">-1</button>
+            <button class="mini" onclick="alterarPV(1)">+1</button>
+            <button class="mini" onclick="alterarPV(5)">+5</button>
+          </div>
+        </div>
+        <div class="vital">
+          <div class="vital-top"><span>Classe de Armadura</span></div>
+          <strong>{{ p.ca }}</strong>
+        </div>
+        <div class="vital">
+          <div class="vital-top"><span>Iniciativa / Desl.</span></div>
+          <strong>+{{ p.iniciativa_bonus }} <small>· {{ p.deslocamento }}</small></strong>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <main class="layout">
+    <div class="column">
+      <section class="panel">
+        <div class="panel-head"><h2>Atributos</h2></div>
+        <div class="ability-grid">
+          <div class="ability"><b>FOR</b><strong>{{ p.forca }}</strong><em>{{ p.mod_for|stringformat:"+d" }}</em></div>
+          <div class="ability"><b>DES</b><strong>{{ p.destreza }}</strong><em>{{ p.mod_des|stringformat:"+d" }}</em></div>
+          <div class="ability"><b>CON</b><strong>{{ p.constituicao }}</strong><em>{{ p.mod_con|stringformat:"+d" }}</em></div>
+          <div class="ability"><b>INT</b><strong>{{ p.inteligencia }}</strong><em>{{ p.mod_int|stringformat:"+d" }}</em></div>
+          <div class="ability"><b>SAB</b><strong>{{ p.sabedoria }}</strong><em>{{ p.mod_sab|stringformat:"+d" }}</em></div>
+          <div class="ability"><b>CAR</b><strong>{{ p.carisma }}</strong><em>{{ p.mod_car|stringformat:"+d" }}</em></div>
+        </div>
+
+        <h3>Salvaguardas</h3>
+        <div class="save-grid">
+          {% for nome, sigla, bonus, prof, campo in salvaguardas %}
+          <div class="skill {% if prof %}is-proficient{% endif %}">
+            <span>{{ nome }} <span class="skill-attr">{{ sigla }}</span></span>
+            <span class="skill-bonus">{{ bonus|stringformat:"+d" }}</span>
+          </div>
+          {% endfor %}
+        </div>
+
+        <h3>Perícias</h3>
+        <div class="skill-list">
+          {% for pericia in p.pericias.all %}
+          <div class="skill {% if pericia.proficiente %}is-proficient{% endif %}" id="pericia-row-{{ pericia.id }}">
+            <div class="skill-left">
+              <input type="checkbox" class="skill-check" {% if pericia.proficiente %}checked{% endif %}
+                     onchange="togglePericia({{ pericia.id }})">
+              <span class="skill-name">{{ pericia.nome }}</span>
+              <span class="skill-attr">{{ pericia.atributo }}</span>
+            </div>
+            <span class="skill-bonus" id="pericia-bonus-{{ pericia.id }}">{{ pericia.bonus|stringformat:"+d" }}</span>
+          </div>
+          {% endfor %}
+        </div>
+      </section>
+    </div>
+
+    <div class="column">
+      <section class="panel">
+        <div class="panel-head">
+          <h2>Ações de Combate</h2>
+          <a href="{% url 'item_criar' p.pk 'acao' %}" class="panel-action-btn" style="text-decoration:none">+ Ação</a>
+        </div>
+        <div class="action-grid">
+          {% for acao in p.acoes.all %}
+          <div class="action" onclick="rolarDado('{{ acao.nome }}', '{{ acao.formula_dado }}')">
+            <span class="symbol">{{ acao.simbolo }}</span>
+            <b>{{ acao.nome }}</b>
+            <small>{{ acao.descricao }} ({{ acao.formula_dado }})</small>
+            <div style="margin-top:8px; display:flex; gap:6px;" onclick="event.stopPropagation()">
+              <a href="{% url 'item_editar' p.pk 'acao' acao.id %}" class="mini" style="text-decoration:none">Editar</a>
+              <a href="{% url 'item_excluir' p.pk 'acao' acao.id %}" class="mini" style="text-decoration:none">×</a>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h2>Grimório & Magias</h2>
+          <a href="{% url 'item_criar' p.pk 'magia' %}" class="panel-action-btn" style="text-decoration:none">+ Magia</a>
+        </div>
+        {% for magia in p.magias.all %}
+        <div class="spell">
+          <div>
+            <b>{{ magia.nome }} <span class="spell-badge">{% if magia.nivel == 0 %}Truque{% else %}{{ magia.nivel }}º Círculo{% endif %}</span></b>
+            <small>{{ magia.escola }} · {{ magia.tempo_conjuracao }} · {{ magia.alcance }}</small>
+            <small style="color:#d2cfc4;">{{ magia.descricao }}</small>
+          </div>
+          <div style="display:flex; gap:6px; align-items:center;">
+            <a href="{% url 'item_editar' p.pk 'magia' magia.id %}" class="mini" style="text-decoration:none">Editar</a>
+            <a href="{% url 'item_excluir' p.pk 'magia' magia.id %}" class="mini" style="text-decoration:none">×</a>
+          </div>
+        </div>
+        {% endfor %}
+      </section>
+    </div>
+
+    <div class="column">
+      <section class="panel">
+        <div class="panel-head">
+          <h2>Recursos & Características</h2>
+          <a href="{% url 'item_criar' p.pk 'caracteristica' %}" class="panel-action-btn" style="text-decoration:none">+ Característica</a>
+        </div>
+        {% for car in p.caracteristicas.all %}
+        <div class="feature">
+          <div style="display:flex; justify-content:space-between;">
+            <b>{{ car.titulo }}</b>
+            <div>
+              <a href="{% url 'item_editar' p.pk 'caracteristica' car.id %}" style="color:var(--gold2); font-size:11px;">Editar</a>
+              <a href="{% url 'item_excluir' p.pk 'caracteristica' car.id %}" style="color:#ebb6b6; font-size:11px; margin-left:6px;">×</a>
+            </div>
+          </div>
+          <p>{{ car.descricao }}</p>
+        </div>
+        {% endfor %}
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h2>Equipamentos & Tesouro</h2>
+          <a href="{% url 'item_criar' p.pk 'item' %}" class="panel-action-btn" style="text-decoration:none">+ Item</a>
+        </div>
+        <div class="coin-grid">
+          <div class="coin-box"><b>PC</b><strong>{{ p.moeda_pc }}</strong></div>
+          <div class="coin-box"><b>PP</b><strong>{{ p.moeda_pp }}</strong></div>
+          <div class="coin-box"><b>PE</b><strong>{{ p.moeda_pe }}</strong></div>
+          <div class="coin-box"><b>PO</b><strong>{{ p.moeda_po }}</strong></div>
+          <div class="coin-box"><b>PL</b><strong>{{ p.moeda_pl }}</strong></div>
+        </div>
+        <div class="coin-total">
+          <span>Total convertido</span>
+          <strong id="total-po">{{ p.total_em_po }} PO</strong>
+        </div>
+
+        <table class="equipment" style="margin-top:12px;">
+          <thead><tr><th>Item</th><th>Qtd</th><th>Ações</th></tr></thead>
+          <tbody>
+            {% for item in p.equipamentos.all %}
+            <tr>
+              <td><strong>{{ item.nome }}</strong><br><small style="color:var(--muted)">{{ item.detalhes }}</small></td>
+              <td>{{ item.quantidade }}</td>
+              <td>
+                <a href="{% url 'item_editar' p.pk 'item' item.id %}" class="mini" style="text-decoration:none">✎</a>
+                <a href="{% url 'item_excluir' p.pk 'item' item.id %}" class="mini" style="text-decoration:none">×</a>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h2>Registro de Sessão</h2>
+          <button class="panel-action-btn" onclick="limparLogs()">Limpar</button>
+        </div>
+        <div class="log" id="session-log">
+          {% for log in p.logs.all %}
+            <div>[{{ log.criado_em|date:"H:i" }}] {{ log.mensagem }}</div>
+          {% endfor %}
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+
+<script>
+const CSRF = '{{ csrf_token }}';
+const PK = {{ p.pk }};
+
+async function alterarPV(delta) {
+  const res = await fetch(`/api/personagem/${PK}/pv/`, {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json', 'X-CSRFToken': CSRF},
+    body: JSON.stringify({delta})
+  });
+  const data = await res.json();
+  document.getElementById('pv-display').innerHTML = `${data.pv_atual} <small>/ ${data.pv_max}</small>`;
+  document.getElementById('pv-bar').style.width = `${data.percentual}%`;
+}
+
+async function togglePericia(periciaId) {
+  const res = await fetch(`/api/personagem/${PK}/pericia/${periciaId}/`, {
+    method: 'POST',
+    headers: {'X-CSRFToken': CSRF}
+  });
+  const data = await res.json();
+  const sinal = data.bonus >= 0 ? `+${data.bonus}` : data.bonus;
+  document.getElementById(`pericia-bonus-${periciaId}`).textContent = sinal;
+  document.getElementById(`pericia-row-${periciaId}`).classList.toggle('is-proficient', data.proficiente);
+}
+
+async function rolarDado(nome, formula) {
+  const match = formula.match(/(\d+)d(\d+)([+-]\d+)?/);
+  if (!match) return;
+  const qtd = parseInt(match[1]), faces = parseInt(match[2]), mod = parseInt(match[3] || 0);
+  let soma = 0;
+  for (let i = 0; i < qtd; i++) soma += Math.floor(Math.random() * faces) + 1;
+  const total = soma + mod;
+  const msg = `Rolou ${nome} (${formula}): [${soma}] ${mod >= 0 ? '+'+mod : mod} = ${total}`;
+
+  await fetch(`/api/personagem/${PK}/log/`, {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json', 'X-CSRFToken': CSRF},
+    body: JSON.stringify({mensagem: msg})
+  });
+  const logBox = document.getElementById('session-log');
+  logBox.innerHTML = `<div>[Agora] ${msg}</div>` + logBox.innerHTML;
+}
+
+async function limparLogs() {
+  await fetch(`/api/personagem/${PK}/log/limpar/`, {
+    method: 'POST',
+    headers: {'X-CSRFToken': CSRF}
+  });
+  document.getElementById('session-log').innerHTML = '';
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <title>Novo Personagem</title>
+  <style>
+    body { background:#090b0e; color:#e8e5dc; font-family:Inter,sans-serif; padding:40px; }
+    .card { max-width:620px; margin:auto; background:#151c22; border:1px solid #c6a66b; padding:28px; border-radius:4px; }
+    h2 { color:#e2c58c; margin-top:0; }
+    input, textarea, select { width:100%; background:#0c1115; border:1px solid #485661; color:#e8e5dc; padding:8px; margin-bottom:14px; border-radius:3px; box-sizing:border-box; }
+    .btn-gold { background:#c6a66b; color:#121518; border:0; padding:10px 18px; font-weight:700; cursor:pointer; border-radius:4px; }
+    .btn-cancel { color:#9ba6ad; margin-left:14px; text-decoration:none; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h2>Criar Novo Personagem</h2>
+    <form method="post" enctype="multipart/form-data">
+      {% csrf_token %}
+      {{ form.as_p }}
+      <button type="submit" class="btn-gold">Criar e Abrir Ficha</button>
+      <a href="{% url 'lista_personagens' %}" class="btn-cancel">Cancelar</a>
+    </form>
+  </div>
+</body>
+</html>
