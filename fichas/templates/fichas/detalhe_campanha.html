@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <title>{{ campanha.nome }} — Gerenciar Campanha</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    body { background:#090b0e; color:#e8e5dc; font-family:Inter,sans-serif; margin:0; padding:32px; }
+    .container { max-width:1160px; margin:auto; }
+    .topbar { display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:14px; border-bottom:1px solid #c6a66b55; padding-bottom:18px; margin-bottom:24px; }
+    h1 { font-family:Cinzel,serif; color:#e2c58c; margin:4px 0; font-size:26px; }
+    .ato { color:#c6a66b; font-size:12px; text-transform:uppercase; letter-spacing:.08em; }
+    .desc { color:#9ba6ad; font-size:14px; max-width:720px; margin:8px 0 0; }
+    .btn-gold { background:#c6a66b; color:#121518; padding:9px 16px; text-decoration:none; font-weight:700; border-radius:4px; font-size:12px; text-transform:uppercase; border:0; cursor:pointer; }
+    .btn-outline { border:1px solid #c6a66b66; color:#e8e5dc; padding:8px 13px; text-decoration:none; border-radius:4px; font-size:12px; background:transparent; cursor:pointer; }
+    .btn-danger { border:1px solid #a94c4c; color:#ebb6b6; padding:7px 11px; text-decoration:none; border-radius:4px; font-size:12px; background:transparent; cursor:pointer; }
+    .vincular-box { background:#151c22; border:1px solid #c6a66b55; border-radius:6px; padding:18px; margin-bottom:24px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; }
+    .vincular-form { display:flex; gap:10px; flex-wrap:wrap; align-items:center; flex:1; justify-content:flex-end; }
+    select { background:#0c1115; border:1px solid #485661; color:#e8e5dc; padding:9px 12px; border-radius:4px; min-width:280px; }
+    .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(320px, 1fr)); gap:20px; }
+    .card { background:#151c22; border:1px solid #c6a66b44; border-radius:6px; padding:20px; display:flex; flex-direction:column; justify-content:space-between; gap:14px; }
+    .card h3 { font-family:Cinzel,serif; margin:0 0 4px; color:#e2c58c; font-size:19px; }
+    .player-tag { display:inline-block; background:rgba(198,166,107,.16); color:#e2c58c; font-size:11px; padding:3px 8px; border-radius:3px; margin-bottom:8px; }
+    .actions { display:flex; gap:8px; flex-wrap:wrap; }
+    .msg { background:rgba(72,158,107,.18); border:1px solid #489e6b; color:#b8f0ce; padding:10px 14px; border-radius:4px; margin-bottom:18px; font-size:13px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="topbar">
+      <div>
+        <div class="ato">{{ campanha.ato_atual }} · Mestre {{ campanha.mestre.first_name|default:campanha.mestre.username }}</div>
+        <h1>{{ campanha.nome }}</h1>
+        {% if campanha.descricao %}<p class="desc">{{ campanha.descricao }}</p>{% endif %}
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <a href="{% url 'lista_campanhas' %}" class="btn-outline">← Minhas Campanhas</a>
+        <a href="{% url 'lista_personagens' %}" class="btn-outline">Todas as Fichas</a>
+        <a href="{% url 'editar_campanha' campanha.pk %}" class="btn-outline">Editar Campanha</a>
+      </div>
+    </div>
+
+    {% for message in messages %}
+      <div class="msg">{{ message }}</div>
+    {% endfor %}
+
+    <div class="vincular-box">
+      <div>
+        <strong style="color:#e2c58c; font-size:14px;">Vincular Ficha de Jogador à Campanha</strong>
+        <div style="font-size:12px; color:#9ba6ad;">Selecione qualquer personagem cadastrado no sistema para adicioná-lo a esta mesa.</div>
+      </div>
+      <form method="post" action="{% url 'campanha_vincular_ficha' campanha.pk %}" class="vincular-form">
+        {% csrf_token %}
+        <select name="personagem_id" required>
+          <option value="">-- Escolha uma ficha --</option>
+          {% for f in fichas_disponiveis %}
+            <option value="{{ f.pk }}">
+              {{ f.nome }} ({{ f.classe_nivel }}) — Jogador: {{ f.jogador.first_name|default:f.jogador.username|default:"Sem jogador" }}{% if f.campanha %} [Em: {{ f.campanha.nome }}]{% endif %}
+            </option>
+          {% endfor %}
+        </select>
+        <button type="submit" class="btn-gold">+ Vincular Ficha</button>
+      </form>
+    </div>
+
+    <h2 style="font-family:Cinzel,serif; color:#e2c58c; font-size:16px; text-transform:uppercase; margin-bottom:16px;">
+      Personagens na Campanha ({{ fichas_vinculadas.count }})
+    </h2>
+
+    <div class="grid">
+      {% for p in fichas_vinculadas %}
+      <div class="card">
+        <div>
+          <span class="player-tag">Jogador: {{ p.jogador.first_name|default:p.jogador.username|default:"Sem jogador" }}</span>
+          <h3>{{ p.nome }}</h3>
+          <p style="color:#9ba6ad; font-size:13px; margin:0 0 8px;">{{ p.raca }} · {{ p.classe_nivel }}</p>
+          <p style="font-size:12px; color:#c6a66b; margin:0;">PV: {{ p.pv_atual }}/{{ p.pv_max }} · CA: {{ p.ca }} · Prof: +{{ p.bonus_proficiencia }}</p>
+        </div>
+        <div class="actions">
+          <a href="{% url 'ficha_detalhe' p.pk %}" class="btn-gold">Visualizar</a>
+          <a href="{% url 'editar_personagem' p.pk %}" class="btn-outline">Gerenciar Ficha</a>
+          <form method="post" action="{% url 'campanha_desvincular_ficha' campanha.pk p.pk %}" style="margin:0;">
+            {% csrf_token %}
+            <button type="submit" class="btn-danger">Desvincular</button>
+          </form>
+        </div>
+      </div>
+      {% empty %}
+      <p style="color:#9ba6ad;">Nenhuma ficha vinculada a esta campanha ainda. Use o seletor acima para adicionar personagens.</p>
+      {% endfor %}
+    </div>
+  </div>
+</body>
+</html>

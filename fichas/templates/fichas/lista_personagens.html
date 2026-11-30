@@ -2,45 +2,122 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8">
-  <title>Crônicas & Dados — Personagens</title>
-  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+  <title>Crônicas & Dados — {% if is_mestre %}Painel do Mestre · Todas as Fichas{% else %}Minhas Fichas{% endif %}</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
   <style>
     body { background:#090b0e; color:#e8e5dc; font-family:Inter,sans-serif; margin:0; padding:32px; }
-    .container { max-width:1100px; margin:auto; }
-    header { display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #c6a66b55; padding-bottom:16px; margin-bottom:28px; }
+    .container { max-width:1160px; margin:auto; }
+    header { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:14px; border-bottom:1px solid #c6a66b55; padding-bottom:16px; margin-bottom:24px; }
     h1 { font-family:Cinzel,serif; color:#e2c58c; margin:0; font-size:24px; letter-spacing:.08em; }
-    .btn-gold { background:#c6a66b; color:#121518; padding:10px 18px; text-decoration:none; font-weight:700; border-radius:4px; font-size:13px; text-transform:uppercase; }
-    .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(300px, 1fr)); gap:20px; }
-    .card { background:#151c22; border:1px solid #c6a66b44; border-radius:6px; padding:20px; display:flex; flex-direction:column; justify-content:space-between; }
-    .card h2 { font-family:Cinzel,serif; margin:0 0 6px; color:#e2c58c; }
-    .card p { color:#9ba6ad; font-size:14px; margin:0 0 16px; }
-    .actions { display:flex; gap:10px; }
-    .btn-outline { border:1px solid #c6a66b66; color:#e8e5dc; padding:7px 12px; text-decoration:none; border-radius:4px; font-size:12px; }
+    .user-bar { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+    .badge-role { background:rgba(198,166,107,.2); border:1px solid #c6a66b; color:#e2c58c; padding:5px 11px; border-radius:20px; font-size:11px; font-weight:700; }
+    .btn-gold { background:#c6a66b; color:#121518; padding:9px 16px; text-decoration:none; font-weight:700; border-radius:4px; font-size:12px; text-transform:uppercase; border:0; cursor:pointer; }
+    .btn-outline { border:1px solid #c6a66b66; color:#e8e5dc; padding:7px 12px; text-decoration:none; border-radius:4px; font-size:12px; background:transparent; cursor:pointer; }
     .btn-danger { border:1px solid #a94c4c; color:#ebb6b6; padding:7px 12px; text-decoration:none; border-radius:4px; font-size:12px; }
+    .filter-bar { background:#151c22; border:1px solid #c6a66b33; padding:12px 16px; border-radius:6px; margin-bottom:22px; display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+    .filter-pill { padding:6px 12px; border-radius:4px; text-decoration:none; font-size:12px; border:1px solid #485661; color:#9ba6ad; }
+    .filter-pill.active { border-color:#c6a66b; background:rgba(198,166,107,.18); color:#e2c58c; font-weight:600; }
+    .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(320px, 1fr)); gap:20px; }
+    .card { background:#151c22; border:1px solid #c6a66b44; border-radius:6px; padding:20px; display:flex; flex-direction:column; justify-content:space-between; gap:14px; }
+    .card h2 { font-family:Cinzel,serif; margin:0 0 6px; color:#e2c58c; }
+    .card p { color:#9ba6ad; font-size:14px; margin:0 0 10px; }
+    .meta-tags { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px; }
+    .tag { font-size:11px; padding:3px 8px; border-radius:3px; background:#0c1115; border:1px solid #c6a66b44; color:#e2c58c; }
+    .tag.camp { border-color:#489e6b88; color:#b8f0ce; }
+    .vincular-inline { display:flex; gap:6px; margin-top:8px; padding-top:10px; border-top:1px solid rgba(255,255,255,.06); }
+    .vincular-inline select { flex:1; background:#0c1115; border:1px solid #485661; color:#e8e5dc; padding:6px 8px; border-radius:4px; font-size:12px; }
+    .actions { display:flex; gap:8px; flex-wrap:wrap; }
+    .msg { background:rgba(72,158,107,.18); border:1px solid #489e6b; color:#b8f0ce; padding:10px 14px; border-radius:4px; margin-bottom:18px; font-size:13px; }
   </style>
 </head>
 <body>
   <div class="container">
     <header>
-      <h1>Crônicas & Dados · Grimório de Fichas</h1>
-      <a href="{% url 'criar_personagem' %}" class="btn-gold">+ Novo Personagem</a>
+      <div>
+        <h1>Crônicas & Dados · {% if is_mestre %}Painel do Mestre{% else %}Minhas Fichas{% endif %}</h1>
+        <small style="color:#9ba6ad;">
+          {% if is_mestre %}Visualize e gerencie todas as fichas e vincule-as às suas campanhas{% else %}Gerencie seus personagens e grimórios{% endif %}
+        </small>
+      </div>
+      <div class="user-bar">
+        <span class="badge-role">
+          {% if is_mestre %}Mestre{% else %}Jogador{% endif %}: {{ request.user.first_name|default:request.user.username }}
+        </span>
+        {% if is_mestre %}
+          <a href="{% url 'lista_campanhas' %}" class="btn-outline">⚔ Minhas Campanhas</a>
+        {% endif %}
+        <a href="{% url 'criar_personagem' %}" class="btn-gold">+ Novo Personagem</a>
+        <form method="post" action="{% url 'logout' %}" style="margin:0;">
+          {% csrf_token %}
+          <button type="submit" class="btn-outline">Sair</button>
+        </form>
+      </div>
     </header>
+
+    {% for message in messages %}
+      <div class="msg">{{ message }}</div>
+    {% endfor %}
+
+    {% if is_mestre %}
+    <div class="filter-bar">
+      <span style="font-size:12px; color:#c6a66b; font-weight:600;">Filtrar por Campanha:</span>
+      <a href="{% url 'lista_personagens' %}" class="filter-pill {% if not campanha_filtro %}active{% endif %}">Todas</a>
+      <a href="?campanha=sem" class="filter-pill {% if campanha_filtro == 'sem' %}active{% endif %}">Sem Campanha</a>
+      {% for c in campanhas_mestre %}
+        <a href="?campanha={{ c.pk }}" class="filter-pill {% if campanha_filtro == c.pk|stringformat:'s' %}active{% endif %}">{{ c.nome }}</a>
+      {% endfor %}
+    </div>
+    {% endif %}
+
     <div class="grid">
       {% for p in personagens %}
       <div class="card">
         <div>
+          <div class="meta-tags">
+            {% if is_mestre %}
+              <span class="tag">Jogador: {{ p.jogador.first_name|default:p.jogador.username|default:"Sem jogador" }}</span>
+            {% endif %}
+            {% if p.campanha %}
+              <span class="tag camp">Campanha: {{ p.campanha.nome }}</span>
+            {% else %}
+              <span class="tag" style="color:#9ba6ad;">Sem campanha</span>
+            {% endif %}
+          </div>
+
           <h2>{{ p.nome }}</h2>
           <p>{{ p.raca }} · {{ p.classe_nivel }}</p>
-          <p style="font-size:12px; color:#c6a66b;">PV: {{ p.pv_atual }}/{{ p.pv_max }} · CA: {{ p.ca }} · Prof: +{{ p.bonus_proficiencia }}</p>
+          <p style="font-size:12px; color:#c6a66b; margin:0;">PV: {{ p.pv_atual }}/{{ p.pv_max }} · CA: {{ p.ca }} · Prof: +{{ p.bonus_proficiencia }}</p>
         </div>
-        <div class="actions">
-          <a href="{% url 'ficha_detalhe' p.pk %}" class="btn-gold">Visualizar</a>
-          <a href="{% url 'editar_personagem' p.pk %}" class="btn-outline">Editar Ficha</a>
-          <a href="{% url 'excluir_personagem' p.pk %}" class="btn-danger">Excluir</a>
+
+        <div>
+          <div class="actions">
+            <a href="{% url 'ficha_detalhe' p.pk %}" class="btn-gold">Visualizar</a>
+            <a href="{% url 'editar_personagem' p.pk %}" class="btn-outline">Editar Ficha</a>
+            <a href="{% url 'excluir_personagem' p.pk %}" class="btn-danger">Excluir</a>
+          </div>
+
+          {% if is_mestre %}
+          <form method="post" action="{% url 'vincular_campanha_personagem' p.pk %}" class="vincular-inline">
+            {% csrf_token %}
+            <select name="campanha_id" aria-label="Vincular campanha">
+              <option value="">-- Sem campanha --</option>
+              {% for c in campanhas_mestre %}
+                <option value="{{ c.pk }}" {% if p.campanha_id == c.pk %}selected{% endif %}>{{ c.nome }}</option>
+              {% endfor %}
+            </select>
+            <button type="submit" class="btn-outline">Vincular</button>
+          </form>
+          {% endif %}
         </div>
       </div>
       {% empty %}
-      <p>Nenhum personagem cadastrado ainda. Clique em <strong>+ Novo Personagem</strong> ou rode <code>python manage.py seed_silas</code>.</p>
+      <p>
+        {% if is_mestre %}
+          Nenhum personagem encontrado para este filtro. Clique em <strong>+ Novo Personagem</strong> ou aguarde seus jogadores criarem fichas.
+        {% else %}
+          Você ainda não possui fichas cadastradas. Clique em <strong>+ Novo Personagem</strong> para criar a sua!
+        {% endif %}
+      </p>
       {% endfor %}
     </div>
   </div>

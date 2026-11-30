@@ -68,7 +68,7 @@
     .panel-action-btn { background:rgba(198,166,107,.18); border:1px solid var(--gold); color:var(--gold2); padding:4px 10px; border-radius:3px; font-size:11px; cursor:pointer; font-weight:600; }
     .panel-action-btn:hover { background:var(--gold); color:#121518; }
 
-    /* Atributos, Salvaguardas e Perícias (idênticos) */
+    /* Atributos, Salvaguardas e Perícias */
     .ability-grid { display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; }
     .ability { background:var(--panel2); border:1px solid var(--border); text-align:center; padding:10px 6px; border-radius:4px; }
     .ability b { display:block; font-size:11px; color:var(--gold); }
@@ -140,13 +140,34 @@
       {% endif %}
     </div>
     <div class="top-right">
+      <span style="color:var(--muted); font-size:12px;">
+        Jogador: <strong style="color:var(--gold2);">{{ p.jogador.first_name|default:p.jogador.username|default:"Sem jogador" }}</strong>
+        {% if p.campanha %} · Campanha: <strong style="color:#b8f0ce;">{{ p.campanha.nome }}</strong>{% endif %}
+      </span>
+
+      {% if is_mestre and not edit_mode %}
+        <form method="post" action="{% url 'vincular_campanha_personagem' p.pk %}" style="display:inline-flex; gap:6px; align-items:center; margin:0;">
+          {% csrf_token %}
+          <select name="campanha_id" style="background:var(--panel2); border:1px solid var(--border); color:var(--text); padding:5px 8px; border-radius:4px; font-size:12px;">
+            <option value="">-- Sem campanha --</option>
+            {% for c in campanhas_mestre %}
+              <option value="{{ c.pk }}" {% if p.campanha_id == c.pk %}selected{% endif %}>{{ c.nome }}</option>
+            {% endfor %}
+          </select>
+          <button type="submit" class="pill-btn">Vincular</button>
+        </form>
+      {% endif %}
+
       {% if edit_mode %}
         <input type="text" id="f-ato_campanha" class="inline-input" value="{{ p.ato_campanha }}" style="width:150px;">
         <button type="button" class="pill-btn save-btn" onclick="salvarTudo()">✓ Salvar Alterações</button>
         <a href="{% url 'ficha_detalhe' p.pk %}" class="pill-btn">Sair do Modo Edição</a>
       {% else %}
         <span>{{ p.ato_campanha }}</span>
-        <a href="{% url 'lista_personagens' %}" class="pill-btn">Todos Personagens</a>
+        {% if is_mestre %}
+          <a href="{% url 'lista_campanhas' %}" class="pill-btn">Campanhas</a>
+        {% endif %}
+        <a href="{% url 'lista_personagens' %}" class="pill-btn">{% if is_mestre %}Todas as Fichas{% else %}Minhas Fichas{% endif %}</a>
         <a href="{% url 'editar_personagem' p.pk %}" class="pill-btn active-edit">✎ Editar Ficha</a>
         <button type="button" class="pill-btn" onclick="window.print()">Imprimir</button>
       {% endif %}
@@ -218,560 +239,514 @@
             <span>Bônus Prof. +<span id="prof-display">{{ p.bonus_proficiencia }}</span></span>
           </div>
           {% if edit_mode %}
-            <div style="display:flex; align-items:center; gap:6px; margin:8px 0;">
+            <div style="display:flex; gap:6px; align-items:center; margin:6px 0;">
               <input type="number" id="f-pv_atual" class="inline-input num-sm" value="{{ p.pv_atual }}">
               <span>/</span>
               <input type="number" id="f-pv_max" class="inline-input num-sm" value="{{ p.pv_max }}">
-              <small style="color:var(--muted)">PV Atual / Máx</small>
             </div>
           {% else %}
-            <strong id="pv-display">{{ p.pv_atual }} <small>/ {{ p.pv_max }}</small></strong>
-            <div class="bar"><span id="pv-bar" style="width:{{ p.percentual_pv }}%"></span></div>
-            <div class="controls">
-              <button class="mini" onclick="alterarPV(-5)">-5</button>
-              <button class="mini" onclick="alterarPV(-1)">-1</button>
-              <button class="mini" onclick="alterarPV(1)">+1</button>
-              <button class="mini" onclick="alterarPV(5)">+5</button>
-            </div>
+            <strong id="pv-text">{{ p.pv_atual }} / {{ p.pv_max }}</strong>
           {% endif %}
+          <div class="bar"><span id="pv-bar" style="width:{{ p.percentual_pv }}%;"></span></div>
+          <div class="controls">
+            <button class="mini danger" onclick="alterarPV(-5)">-5 Dano</button>
+            <button class="mini danger" onclick="alterarPV(-1)">-1</button>
+            <button class="mini" onclick="alterarPV(1)">+1</button>
+            <button class="mini" onclick="alterarPV(5)">+5 Cura</button>
+          </div>
         </div>
 
         <div class="vital">
           <div class="vital-top"><span>Classe de Armadura</span></div>
           {% if edit_mode %}
-            <input type="number" id="f-ca" class="inline-input" value="{{ p.ca }}" style="font-size:20px; font-weight:700; margin-top:8px;">
+            <input type="number" id="f-ca" class="inline-input title-input" value="{{ p.ca }}" style="width:80px;">
           {% else %}
             <strong>{{ p.ca }}</strong>
           {% endif %}
+          <small style="color:var(--muted);">CA Atual</small>
         </div>
 
         <div class="vital">
-          <div class="vital-top"><span>Iniciativa / Desl.</span></div>
+          <div class="vital-top"><span>Iniciativa & Desloc.</span></div>
           {% if edit_mode %}
-            <div style="display:flex; gap:6px; margin-top:8px;">
-              <input type="number" id="f-iniciativa_bonus" class="inline-input num-sm" value="{{ p.iniciativa_bonus }}" title="Iniciativa">
-              <input type="text" id="f-deslocamento" class="inline-input" value="{{ p.deslocamento }}" title="Deslocamento">
+            <div style="display:flex; gap:6px; margin-top:6px;">
+              <input type="number" id="f-iniciativa_bonus" class="inline-input num-sm" value="{{ p.iniciativa_bonus }}" title="Bônus Iniciativa">
+              <input type="text" id="f-deslocamento" class="inline-input" value="{{ p.deslocamento }}" style="width:75px;" title="Deslocamento">
             </div>
           {% else %}
-            <strong>+{{ p.iniciativa_bonus }} <small>· {{ p.deslocamento }}</small></strong>
+            <strong>{% if p.iniciativa_bonus >= 0 %}+{% endif %}{{ p.iniciativa_bonus }}</strong>
+            <small style="color:var(--muted);">Deslocamento: {{ p.deslocamento }}</small>
           {% endif %}
         </div>
       </div>
     </div>
   </section>
 
-  <!-- CORPO PRINCIPAL (3 COLUNAS) -->
-  <main class="layout">
+  <!-- CORPO PRINCIPAL EM 3 COLUNAS -->
+  <div class="layout">
     <!-- COLUNA 1: ATRIBUTOS, SALVAGUARDAS E PERÍCIAS -->
     <div class="column">
-      <section class="panel">
+      <div class="panel">
         <div class="panel-head"><h2>Atributos</h2></div>
         <div class="ability-grid">
           <div class="ability">
             <b>FOR</b>
             {% if edit_mode %}<input type="number" id="f-forca" class="inline-input num-sm" value="{{ p.forca }}">{% else %}<strong>{{ p.forca }}</strong>{% endif %}
-            <em id="mod-forca">{{ p.mod_for|stringformat:"+d" }}</em>
+            <em id="mod-forca">{% if p.mod_for >= 0 %}+{% endif %}{{ p.mod_for }}</em>
           </div>
           <div class="ability">
             <b>DES</b>
             {% if edit_mode %}<input type="number" id="f-destreza" class="inline-input num-sm" value="{{ p.destreza }}">{% else %}<strong>{{ p.destreza }}</strong>{% endif %}
-            <em id="mod-destreza">{{ p.mod_des|stringformat:"+d" }}</em>
+            <em id="mod-destreza">{% if p.mod_des >= 0 %}+{% endif %}{{ p.mod_des }}</em>
           </div>
           <div class="ability">
             <b>CON</b>
             {% if edit_mode %}<input type="number" id="f-constituicao" class="inline-input num-sm" value="{{ p.constituicao }}">{% else %}<strong>{{ p.constituicao }}</strong>{% endif %}
-            <em id="mod-constituicao">{{ p.mod_con|stringformat:"+d" }}</em>
+            <em id="mod-constituicao">{% if p.mod_con >= 0 %}+{% endif %}{{ p.mod_con }}</em>
           </div>
           <div class="ability">
             <b>INT</b>
             {% if edit_mode %}<input type="number" id="f-inteligencia" class="inline-input num-sm" value="{{ p.inteligencia }}">{% else %}<strong>{{ p.inteligencia }}</strong>{% endif %}
-            <em id="mod-inteligencia">{{ p.mod_int|stringformat:"+d" }}</em>
+            <em id="mod-inteligencia">{% if p.mod_int >= 0 %}+{% endif %}{{ p.mod_int }}</em>
           </div>
           <div class="ability">
             <b>SAB</b>
             {% if edit_mode %}<input type="number" id="f-sabedoria" class="inline-input num-sm" value="{{ p.sabedoria }}">{% else %}<strong>{{ p.sabedoria }}</strong>{% endif %}
-            <em id="mod-sabedoria">{{ p.mod_sab|stringformat:"+d" }}</em>
+            <em id="mod-sabedoria">{% if p.mod_sab >= 0 %}+{% endif %}{{ p.mod_sab }}</em>
           </div>
           <div class="ability">
             <b>CAR</b>
             {% if edit_mode %}<input type="number" id="f-carisma" class="inline-input num-sm" value="{{ p.carisma }}">{% else %}<strong>{{ p.carisma }}</strong>{% endif %}
-            <em id="mod-carisma">{{ p.mod_car|stringformat:"+d" }}</em>
+            <em id="mod-carisma">{% if p.mod_car >= 0 %}+{% endif %}{{ p.mod_car }}</em>
           </div>
         </div>
 
-        <!-- SALVAGUARDAS COM ESTRUTURA IDÊNTICA ÀS PERÍCIAS -->
         <h3>Salvaguardas</h3>
         <div class="save-grid">
-          {% for nome, sigla, bonus, prof, campo in salvaguardas %}
+          {% for label, sigla, bonus, prof, campo in salvaguardas %}
           <div class="skill {% if prof %}is-proficient{% endif %}" id="save-row-{{ campo }}">
             <div class="skill-left">
-              <input type="checkbox" class="skill-check" {% if prof %}checked{% endif %}
-                     onchange="toggleSalvaguarda('{{ campo }}')">
-              <span class="skill-name">{{ nome }}</span>
+              <input type="checkbox" class="skill-check" {% if prof %}checked{% endif %} onchange="toggleSalvaguarda('{{ campo }}')">
+              <span>{{ label }}</span>
               <span class="skill-attr">{{ sigla }}</span>
             </div>
-            <span class="skill-bonus" id="save-bonus-{{ campo }}">{{ bonus|stringformat:"+d" }}</span>
+            <span class="skill-bonus" id="save-bonus-{{ campo }}">{% if bonus >= 0 %}+{% endif %}{{ bonus }}</span>
           </div>
           {% endfor %}
         </div>
 
-        <!-- PERÍCIAS -->
         <h3>Perícias</h3>
         <div class="skill-list">
-          {% for pericia in p.pericias.all %}
-          <div class="skill {% if pericia.proficiente %}is-proficient{% endif %}" id="pericia-row-{{ pericia.id }}">
+          {% for per in p.pericias.all %}
+          <div class="skill {% if per.proficiente %}is-proficient{% endif %}" id="pericia-row-{{ per.id }}">
             <div class="skill-left">
-              <input type="checkbox" class="skill-check" {% if pericia.proficiente %}checked{% endif %}
-                     onchange="togglePericia({{ pericia.id }})">
-              <span class="skill-name">{{ pericia.nome }}</span>
-              <span class="skill-attr">{{ pericia.atributo }}</span>
+              <input type="checkbox" class="skill-check" {% if per.proficiente %}checked{% endif %} onchange="togglePericia({{ per.id }})">
+              <span>{{ per.nome }}</span>
+              <span class="skill-attr">{{ per.atributo }}</span>
             </div>
-            <span class="skill-bonus" id="pericia-bonus-{{ pericia.id }}">{{ pericia.bonus|stringformat:"+d" }}</span>
+            <span class="skill-bonus" id="pericia-bonus-{{ per.id }}">{% if per.bonus >= 0 %}+{% endif %}{{ per.bonus }}</span>
           </div>
           {% endfor %}
         </div>
-      </section>
+      </div>
     </div>
 
-    <!-- COLUNA 2: AÇÕES, GRIMÓRIO E IDIOMAS -->
+    <!-- COLUNA 2: AÇÕES, MAGIAS E CARACTERÍSTICAS -->
     <div class="column">
-      <!-- AÇÕES DE COMBATE -->
-      <section class="panel">
+      <div class="panel">
         <div class="panel-head">
-          <h2>Ações de Combate</h2>
-          {% if edit_mode %}
-            <button type="button" class="panel-action-btn" onclick="abrirModal('acao', 'criar')">+ Ação</button>
-          {% endif %}
+          <h2>Ações & Ataques</h2>
+          <button type="button" class="panel-action-btn" onclick="abrirModal('acao', 'criar')">+ Adicionar</button>
         </div>
         <div class="action-grid">
           {% for acao in p.acoes.all %}
-          <div class="action" {% if not edit_mode %}onclick="rolarDado('{{ acao.nome }}', '{{ acao.formula_dado }}')"{% endif %}>
-            <span class="symbol">{{ acao.simbolo }}</span>
-            <b>{{ acao.nome }}</b>
-            <small>{{ acao.descricao }} ({{ acao.formula_dado }})</small>
-            {% if edit_mode %}
-            <div style="margin-top:8px; display:flex; gap:6px;">
-              <button type="button" class="mini"
-                onclick='abrirModal("acao", "editar", {id:{{ acao.id }}, simbolo:"{{ acao.simbolo|escapejs }}", nome:"{{ acao.nome|escapejs }}", descricao:"{{ acao.descricao|escapejs }}", formula_dado:"{{ acao.formula_dado|escapejs }}"})'>Editar</button>
-              <button type="button" class="mini danger" onclick="excluirItem('acao', {{ acao.id }})">Excluir</button>
+          <div class="action">
+            <div style="display:flex; justify-content:space-between; align-items:flex-start;">
+              <div onclick="rolarFormula('{{ acao.nome }}', '{{ acao.formula_dado }}')" style="flex:1;">
+                <span class="symbol">{{ acao.simbolo }}</span>
+                <strong>{{ acao.nome }}</strong>
+                <small>{{ acao.descricao }} · <b>{{ acao.formula_dado }}</b></small>
+              </div>
+              <div style="display:flex; gap:4px;">
+                <button type="button" class="mini" onclick="abrirModal('acao', 'editar', {{ acao.id }}, {simbolo:'{{ acao.simbolo|escapejs }}', nome:'{{ acao.nome|escapejs }}', descricao:'{{ acao.descricao|escapejs }}', formula_dado:'{{ acao.formula_dado|escapejs }}'})">✎</button>
+                <button type="button" class="mini danger" onclick="excluirItem('acao', {{ acao.id }})">✕</button>
+              </div>
             </div>
-            {% endif %}
           </div>
           {% empty %}
-            <small style="color:var(--muted)">Nenhuma ação cadastrada.</small>
+          <p style="color:var(--muted); font-size:13px;">Nenhuma ação cadastrada.</p>
           {% endfor %}
         </div>
-      </section>
 
-      <!-- GRIMÓRIO & MAGIAS -->
-      <section class="panel">
-        <div class="panel-head">
+        <div class="panel-head" style="margin-top:22px;">
           <h2>Grimório & Magias</h2>
-          {% if edit_mode %}
-            <button type="button" class="panel-action-btn" onclick="abrirModal('magia', 'criar')">+ Magia</button>
-          {% endif %}
+          <button type="button" class="panel-action-btn" onclick="abrirModal('magia', 'criar')">+ Nova Magia</button>
         </div>
         {% for magia in p.magias.all %}
         <div class="spell">
           <div>
-            <b>{{ magia.nome }} <span class="spell-badge">{% if magia.nivel == 0 %}Truque{% else %}{{ magia.nivel }}º Círculo{% endif %}</span></b>
-            <small>{{ magia.escola }} · {{ magia.tempo_conjuracao }} · {{ magia.alcance }}</small>
-            {% if magia.descricao %}<small style="color:#d2cfc4;">{{ magia.descricao }}</small>{% endif %}
+            <strong>{{ magia.nome }}</strong>
+            <span class="spell-badge">{% if magia.nivel == 0 %}Truque{% else %}{{ magia.nivel }}º Círculo{% endif %}</span>
+            <span class="spell-badge">{{ magia.escola }}</span>
+            <small>{{ magia.tempo_conjuracao }} · Alcance: {{ magia.alcance }}</small>
+            {% if magia.descricao %}<small>{{ magia.descricao }}</small>{% endif %}
           </div>
-          {% if edit_mode %}
-          <div style="display:flex; gap:6px; flex-shrink:0;">
-            <button type="button" class="mini"
-              onclick='abrirModal("magia", "editar", {id:{{ magia.id }}, nome:"{{ magia.nome|escapejs }}", nivel:{{ magia.nivel }}, escola:"{{ magia.escola|escapejs }}", tempo_conjuracao:"{{ magia.tempo_conjuracao|escapejs }}", alcance:"{{ magia.alcance|escapejs }}", descricao:"{{ magia.descricao|escapejs }}"})'>Editar</button>
-            <button type="button" class="mini danger" onclick="excluirItem('magia', {{ magia.id }})">Excluir</button>
+          <div style="display:flex; gap:4px;">
+            <button type="button" class="mini" onclick="abrirModal('magia', 'editar', {{ magia.id }}, {nome:'{{ magia.nome|escapejs }}', nivel:{{ magia.nivel }}, escola:'{{ magia.escola|escapejs }}', tempo_conjuracao:'{{ magia.tempo_conjuracao|escapejs }}', alcance:'{{ magia.alcance|escapejs }}', descricao:'{{ magia.descricao|escapejs }}'})">✎</button>
+            <button type="button" class="mini danger" onclick="excluirItem('magia', {{ magia.id }})">✕</button>
           </div>
-          {% endif %}
         </div>
         {% empty %}
-          <small style="color:var(--muted)">Nenhuma magia registrada no grimório.</small>
+        <p style="color:var(--muted); font-size:13px;">Nenhuma magia adicionada ao grimório.</p>
         {% endfor %}
-      </section>
+      </div>
 
-      <!-- IDIOMAS -->
-      <section class="panel">
-        <div class="panel-head">
-          <h2>Idiomas</h2>
-          {% if edit_mode %}
-            <button type="button" class="panel-action-btn" onclick="abrirModal('idioma', 'criar')">+ Idioma</button>
-          {% endif %}
-        </div>
-        <div class="lang-list">
-          {% for idioma in p.idiomas.all %}
-          <div class="lang-chip">
-            <div>
-              <strong>{{ idioma.nome }}</strong>
-              {% if idioma.alfabeto %}<span>({{ idioma.alfabeto }})</span>{% endif %}
-              {% if idioma.observacao %}<span>· {{ idioma.observacao }}</span>{% endif %}
-            </div>
-            {% if edit_mode %}
-              <button type="button" class="mini"
-                onclick='abrirModal("idioma", "editar", {id:{{ idioma.id }}, nome:"{{ idioma.nome|escapejs }}", alfabeto:"{{ idioma.alfabeto|escapejs }}", observacao:"{{ idioma.observacao|escapejs }}"})'>✎</button>
-              <button type="button" class="mini danger" onclick="excluirItem('idioma', {{ idioma.id }})">×</button>
-            {% endif %}
-          </div>
-          {% empty %}
-            <small style="color:var(--muted)">Nenhum idioma cadastrado.</small>
-          {% endfor %}
-        </div>
-      </section>
-    </div>
-
-    <!-- COLUNA 3: CARACTERÍSTICAS DE CLASSE, CARACTERÍSTICAS DE ESPÉCIE, EQUIPAMENTOS E LOG -->
-    <div class="column">
-      <!-- CONTAINER 1: CARACTERÍSTICAS DE CLASSE -->
-      <section class="panel">
+      <div class="panel">
         <div class="panel-head">
           <h2>Características de Classe</h2>
-          {% if edit_mode %}
-            <button type="button" class="panel-action-btn" onclick="abrirModal('car_classe', 'criar')">+ Classe</button>
-          {% endif %}
+          <button type="button" class="panel-action-btn" onclick="abrirModal('car_classe', 'criar')">+ Adicionar</button>
         </div>
-        {% for car in p.caracteristicas_classe.all %}
+        {% for c in p.caracteristicas_classe.all %}
         <div class="feature">
           <div class="feature-top">
+            <div><strong>{{ c.titulo }}</strong> <span class="spell-badge">{{ c.nivel_obtido }}</span></div>
+            <div style="display:flex; gap:4px;">
+              <button type="button" class="mini" onclick="abrirModal('car_classe', 'editar', {{ c.id }}, {titulo:'{{ c.titulo|escapejs }}', nivel_obtido:'{{ c.nivel_obtido|escapejs }}', descricao:'{{ c.descricao|escapejs }}'})">✎</button>
+              <button type="button" class="mini danger" onclick="excluirItem('car_classe', {{ c.id }})">✕</button>
+            </div>
+          </div>
+          <p>{{ c.descricao }}</p>
+        </div>
+        {% endfor %}
+
+        <div class="panel-head" style="margin-top:18px;">
+          <h2>Traços de Espécie</h2>
+          <button type="button" class="panel-action-btn" onclick="abrirModal('car_especie', 'criar')">+ Adicionar</button>
+        </div>
+        {% for e in p.caracteristicas_especie.all %}
+        <div class="feature">
+          <div class="feature-top">
+            <strong>{{ e.titulo }}</strong>
+            <div style="display:flex; gap:4px;">
+              <button type="button" class="mini" onclick="abrirModal('car_especie', 'editar', {{ e.id }}, {titulo:'{{ e.titulo|escapejs }}', descricao:'{{ e.descricao|escapejs }}'})">✎</button>
+              <button type="button" class="mini danger" onclick="excluirItem('car_especie', {{ e.id }})">✕</button>
+            </div>
+          </div>
+          <p>{{ e.descricao }}</p>
+        </div>
+        {% endfor %}
+
+        <div class="panel-head" style="margin-top:18px;">
+          <h2>Idiomas</h2>
+          <button type="button" class="panel-action-btn" onclick="abrirModal('idioma', 'criar')">+ Idioma</button>
+        </div>
+        <div class="lang-list">
+          {% for lang in p.idiomas.all %}
+          <div class="lang-chip">
             <div>
-              <b>{{ car.titulo }}</b>
-              {% if car.nivel_obtido %}<span class="spell-badge">{{ car.nivel_obtido }}</span>{% endif %}
+              <strong>{{ lang.nome }}</strong>
+              <span>({{ lang.alfabeto }}{% if lang.observacao %} · {{ lang.observacao }}{% endif %})</span>
             </div>
-            {% if edit_mode %}
-            <div style="display:flex; gap:6px;">
-              <button type="button" class="mini"
-                onclick='abrirModal("car_classe", "editar", {id:{{ car.id }}, titulo:"{{ car.titulo|escapejs }}", nivel_obtido:"{{ car.nivel_obtido|escapejs }}", descricao:"{{ car.descricao|escapejs }}"})'>Editar</button>
-              <button type="button" class="mini danger" onclick="excluirItem('car_classe', {{ car.id }})">Excluir</button>
-            </div>
-            {% endif %}
+            <button type="button" class="mini" onclick="abrirModal('idioma', 'editar', {{ lang.id }}, {nome:'{{ lang.nome|escapejs }}', alfabeto:'{{ lang.alfabeto|escapejs }}', observacao:'{{ lang.observacao|escapejs }}'})">✎</button>
+            <button type="button" class="mini danger" onclick="excluirItem('idioma', {{ lang.id }})">✕</button>
           </div>
-          <p>{{ car.descricao }}</p>
+          {% endfor %}
         </div>
-        {% empty %}
-          <small style="color:var(--muted)">Nenhuma característica de classe cadastrada.</small>
-        {% endfor %}
-      </section>
+      </div>
+    </div>
 
-      <!-- CONTAINER 2: CARACTERÍSTICAS DE ESPÉCIE -->
-      <section class="panel">
+    <!-- COLUNA 3: RECURSOS, MOEDAS, INVENTÁRIO E LOG -->
+    <div class="column">
+      <div class="panel">
         <div class="panel-head">
-          <h2>Características de Espécie</h2>
-          {% if edit_mode %}
-            <button type="button" class="panel-action-btn" onclick="abrirModal('car_especie', 'criar')">+ Espécie</button>
-          {% endif %}
+          <h2>Recursos & Usos</h2>
+          <button type="button" class="panel-action-btn" onclick="abrirModal('recurso', 'criar')">+ Recurso</button>
         </div>
-        {% for car in p.caracteristicas_especie.all %}
+        {% for r in p.recursos.all %}
         <div class="feature">
           <div class="feature-top">
-            <b>{{ car.titulo }}</b>
-            {% if edit_mode %}
-            <div style="display:flex; gap:6px;">
-              <button type="button" class="mini"
-                onclick='abrirModal("car_especie", "editar", {id:{{ car.id }}, titulo:"{{ car.titulo|escapejs }}", descricao:"{{ car.descricao|escapejs }}"})'>Editar</button>
-              <button type="button" class="mini danger" onclick="excluirItem('car_especie', {{ car.id }})">Excluir</button>
+            <div><strong>{{ r.nome }}</strong> <span class="spell-badge">{{ r.atual }} / {{ r.maximo }}</span></div>
+            <div style="display:flex; gap:4px;">
+              <button type="button" class="mini" onclick="abrirModal('recurso', 'editar', {{ r.id }}, {nome:'{{ r.nome|escapejs }}', atual:{{ r.atual }}, maximo:{{ r.maximo }}, descricao_extra:'{{ r.descricao_extra|escapejs }}'})">✎</button>
+              <button type="button" class="mini danger" onclick="excluirItem('recurso', {{ r.id }})">✕</button>
             </div>
-            {% endif %}
           </div>
-          <p>{{ car.descricao }}</p>
+          {% if r.descricao_extra %}<p>{{ r.descricao_extra }}</p>{% endif %}
         </div>
         {% empty %}
-          <small style="color:var(--muted)">Nenhuma característica de espécie cadastrada.</small>
+        <p style="color:var(--muted); font-size:13px;">Nenhum recurso diário/curto cadastrado.</p>
         {% endfor %}
-      </section>
+      </div>
 
-      <!-- EQUIPAMENTOS & TESOURO -->
-      <section class="panel">
+      <div class="panel">
         <div class="panel-head">
-          <h2>Equipamentos & Tesouro</h2>
-          {% if edit_mode %}
-            <button type="button" class="panel-action-btn" onclick="abrirModal('item', 'criar')">+ Item</button>
-          {% endif %}
+          <h2>Moedas & Inventário</h2>
+          <button type="button" class="panel-action-btn" onclick="abrirModal('item', 'criar')">+ Item</button>
         </div>
         <div class="coin-grid">
-          <div class="coin-box">
-            <b>PC</b>
-            {% if edit_mode %}<input type="number" id="f-moeda_pc" class="inline-input num-coin" value="{{ p.moeda_pc }}" min="0">{% else %}<strong>{{ p.moeda_pc }}</strong>{% endif %}
-          </div>
-          <div class="coin-box">
-            <b>PP</b>
-            {% if edit_mode %}<input type="number" id="f-moeda_pp" class="inline-input num-coin" value="{{ p.moeda_pp }}" min="0">{% else %}<strong>{{ p.moeda_pp }}</strong>{% endif %}
-          </div>
-          <div class="coin-box">
-            <b>PE</b>
-            {% if edit_mode %}<input type="number" id="f-moeda_pe" class="inline-input num-coin" value="{{ p.moeda_pe }}" min="0">{% else %}<strong>{{ p.moeda_pe }}</strong>{% endif %}
-          </div>
-          <div class="coin-box">
-            <b>PO</b>
-            {% if edit_mode %}<input type="number" id="f-moeda_po" class="inline-input num-coin" value="{{ p.moeda_po }}" min="0">{% else %}<strong>{{ p.moeda_po }}</strong>{% endif %}
-          </div>
-          <div class="coin-box">
-            <b>PL</b>
-            {% if edit_mode %}<input type="number" id="f-moeda_pl" class="inline-input num-coin" value="{{ p.moeda_pl }}" min="0">{% else %}<strong>{{ p.moeda_pl }}</strong>{% endif %}
-          </div>
+          <div class="coin-box"><b>PC</b>{% if edit_mode %}<input type="number" id="f-moeda_pc" class="inline-input num-coin" value="{{ p.moeda_pc }}">{% else %}<div>{{ p.moeda_pc }}</div>{% endif %}</div>
+          <div class="coin-box"><b>PP</b>{% if edit_mode %}<input type="number" id="f-moeda_pp" class="inline-input num-coin" value="{{ p.moeda_pp }}">{% else %}<div>{{ p.moeda_pp }}</div>{% endif %}</div>
+          <div class="coin-box"><b>PE</b>{% if edit_mode %}<input type="number" id="f-moeda_pe" class="inline-input num-coin" value="{{ p.moeda_pe }}">{% else %}<div>{{ p.moeda_pe }}</div>{% endif %}</div>
+          <div class="coin-box"><b>PO</b>{% if edit_mode %}<input type="number" id="f-moeda_po" class="inline-input num-coin" value="{{ p.moeda_po }}">{% else %}<div>{{ p.moeda_po }}</div>{% endif %}</div>
+          <div class="coin-box"><b>PL</b>{% if edit_mode %}<input type="number" id="f-moeda_pl" class="inline-input num-coin" value="{{ p.moeda_pl }}">{% else %}<div>{{ p.moeda_pl }}</div>{% endif %}</div>
         </div>
         <div class="coin-total">
-          <span>Total convertido</span>
+          <span>Patrimônio Total Estimado</span>
           <strong id="total-po">{{ p.total_em_po }} PO</strong>
         </div>
 
-        <table class="equipment" style="margin-top:12px;">
+        <table class="equipment" style="margin-top:14px;">
           <thead>
-            <tr>
-              <th>Item</th>
-              <th>Qtd</th>
-              {% if edit_mode %}<th>Ações</th>{% endif %}
-            </tr>
+            <tr><th>Item</th><th>Qtd</th><th>Peso</th><th></th></tr>
           </thead>
           <tbody>
-            {% for item in p.equipamentos.all %}
+            {% for it in p.equipamentos.all %}
             <tr>
-              <td>
-                <strong>{{ item.nome }}</strong>
-                {% if item.detalhes %}<br><small style="color:var(--muted)">{{ item.detalhes }}</small>{% endif %}
+              <td><strong>{{ it.nome }}</strong>{% if it.detalhes %}<br><small style="color:var(--muted);">{{ it.detalhes }}</small>{% endif %}</td>
+              <td>{{ it.quantidade }}</td>
+              <td>{{ it.peso }}</td>
+              <td style="text-align:right; white-space:nowrap;">
+                <button type="button" class="mini" onclick="abrirModal('item', 'editar', {{ it.id }}, {nome:'{{ it.nome|escapejs }}', quantidade:{{ it.quantidade }}, peso:'{{ it.peso|escapejs }}', detalhes:'{{ it.detalhes|escapejs }}'})">✎</button>
+                <button type="button" class="mini danger" onclick="excluirItem('item', {{ it.id }})">✕</button>
               </td>
-              <td>{{ item.quantidade }}</td>
-              {% if edit_mode %}
-              <td style="white-space:nowrap;">
-                <button type="button" class="mini"
-                  onclick='abrirModal("item", "editar", {id:{{ item.id }}, nome:"{{ item.nome|escapejs }}", quantidade:{{ item.quantidade }}, peso:"{{ item.peso|escapejs }}", detalhes:"{{ item.detalhes|escapejs }}"})'>✎</button>
-                <button type="button" class="mini danger" onclick="excluirItem('item', {{ item.id }})">×</button>
-              </td>
-              {% endif %}
             </tr>
             {% empty %}
-              <tr><td colspan="3" style="color:var(--muted)">Mochila vazia.</td></tr>
+            <tr><td colspan="4" style="color:var(--muted);">Mochila vazia.</td></tr>
             {% endfor %}
           </tbody>
         </table>
-      </section>
+      </div>
 
-      <!-- REGISTRO DE SESSÃO -->
-      <section class="panel">
+      <div class="panel">
         <div class="panel-head">
           <h2>Registro de Sessão</h2>
-          <button type="button" class="panel-action-btn" onclick="limparLogs()">Limpar</button>
+          <button type="button" class="mini danger" onclick="limparLogs()">Limpar</button>
         </div>
         <div class="log" id="session-log">
           {% for log in p.logs.all %}
-            <div>[{{ log.criado_em|date:"H:i" }}] {{ log.mensagem }}</div>
+            <div>• {{ log.mensagem }}</div>
+          {% empty %}
+            <div>Nenhum registro ainda.</div>
           {% endfor %}
         </div>
-      </section>
+      </div>
     </div>
-  </main>
+  </div>
 </div>
 
-<!-- MODAL DINÂMICO PARA ADIÇÃO E EDIÇÃO -->
-<div class="modal-backdrop" id="crud-modal" onclick="if(event.target===this) fecharModal()">
+<!-- MODAL GENÉRICO PARA CRIAR / EDITAR ITENS -->
+<div class="modal-backdrop" id="crud-modal">
   <div class="modal-box">
     <div class="modal-head">
-      <h3 id="modal-title">Adicionar</h3>
+      <h3 id="modal-titulo">Item</h3>
       <button type="button" class="mini" onclick="fecharModal()">✕</button>
     </div>
-    <form id="modal-form" onsubmit="submeterModal(event)">
-      <div id="modal-fields"></div>
+    <form id="crud-form" onsubmit="submeterModal(event)">
+      <div id="modal-campos"></div>
       <div class="modal-footer">
-        <button type="button" class="pill-btn" onclick="fecharModal()">Cancelar</button>
-        <button type="submit" class="pill-btn active-edit">Salvar</button>
+        <button type="button" class="mini" onclick="fecharModal()">Cancelar</button>
+        <button type="submit" class="panel-action-btn">Salvar</button>
       </div>
     </form>
   </div>
 </div>
 
-<!-- MODAL DE FOTO DO PERSONAGEM -->
-<div class="modal-backdrop" id="foto-modal" onclick="if(event.target===this) fecharModalFoto()">
+<!-- MODAL DE FOTO / RETRATO -->
+<div class="modal-backdrop" id="foto-modal">
   <div class="modal-box">
     <div class="modal-head">
-      <h3>Foto do Personagem</h3>
+      <h3>Alterar Retrato do Personagem</h3>
       <button type="button" class="mini" onclick="fecharModalFoto()">✕</button>
     </div>
-    <form id="foto-form" onsubmit="salvarFoto(event)">
+    <form id="foto-form" enctype="multipart/form-data" onsubmit="salvarFoto(event)">
       <div class="field-group">
-        <label>Enviar arquivo de imagem (Upload)</label>
-        <input type="file" id="foto-file" accept="image/*">
+        <label>Enviar Imagem do Computador</label>
+        <input type="file" name="retrato" accept="image/*">
       </div>
       <div class="field-group">
-        <label>Ou colar URL de uma imagem</label>
-        <input type="url" id="foto-url" value="{{ p.retrato_url|default:'' }}" placeholder="https://exemplo.com/retrato.png">
+        <label>Ou URL Externa da Imagem</label>
+        <input type="url" name="retrato_url" value="{{ p.retrato_url|default:'' }}" placeholder="https://...">
       </div>
-      <div class="modal-footer" style="justify-content:space-between;">
-        <button type="button" class="mini danger" onclick="excluirFoto()">🗑 Remover Foto Atual</button>
-        <div style="display:flex; gap:8px;">
-          <button type="button" class="pill-btn" onclick="fecharModalFoto()">Cancelar</button>
-          <button type="submit" class="pill-btn active-edit">Aplicar Foto</button>
-        </div>
+      <div class="modal-footer">
+        <button type="button" class="mini danger" onclick="removerFoto()">Remover Foto</button>
+        <button type="button" class="mini" onclick="fecharModalFoto()">Cancelar</button>
+        <button type="submit" class="panel-action-btn">Atualizar Foto</button>
       </div>
     </form>
   </div>
 </div>
 
-<div class="toast" id="toast">Alterações salvas!</div>
+<div class="toast" id="toast"></div>
 
 <script>
-const CSRF = '{{ csrf_token }}';
 const PK = {{ p.pk }};
-let modalState = { tipo: '', operacao: 'criar', id: null };
+function getCookie(name) {
+  let v = document.cookie.match('(^|;) ?' + name + '=([^;]*)(;|$)');
+  return v ? v[2] : null;
+}
+const CSRF = getCookie('csrftoken');
 
-function mostrarToast(texto) {
+function showToast(msg, isError=false) {
   const t = document.getElementById('toast');
-  t.textContent = texto;
+  t.textContent = msg;
+  t.style.background = isError ? 'var(--danger)' : 'var(--success)';
   t.style.display = 'block';
   setTimeout(() => t.style.display = 'none', 2600);
 }
 
-// --- SALVAR TODOS OS CAMPOS INLINE DA FICHA ---
+function appendLogLocal(msg) {
+  const box = document.getElementById('session-log');
+  const div = document.createElement('div');
+  div.textContent = '• ' + msg;
+  box.prepend(div);
+}
+
 async function salvarTudo() {
-  const campos = [
-    'titulo_campanha', 'ato_campanha', 'eyebrow', 'nome', 'subtitulo',
-    'raca', 'classe_nivel', 'nivel', 'antecedente', 'alinhamento',
-    'pv_atual', 'pv_max', 'ca', 'iniciativa_bonus', 'deslocamento',
-    'forca', 'destreza', 'constituicao', 'inteligencia', 'sabedoria', 'carisma',
-    'moeda_pc', 'moeda_pp', 'moeda_pe', 'moeda_po', 'moeda_pl'
-  ];
+  const idsTexto = ['titulo_campanha','ato_campanha','eyebrow','nome','subtitulo','raca','classe_nivel','antecedente','alinhamento','deslocamento'];
+  const idsNum = ['nivel','pv_atual','pv_max','ca','iniciativa_bonus','forca','destreza','constituicao','inteligencia','sabedoria','carisma','moeda_pc','moeda_pp','moeda_pe','moeda_po','moeda_pl'];
   const payload = {};
-  campos.forEach(c => {
-    const el = document.getElementById(`f-${c}`);
-    if (el) payload[c] = el.value;
-  });
+  idsTexto.forEach(k => { const el = document.getElementById('f-' + k); if (el) payload[k] = el.value; });
+  idsNum.forEach(k => { const el = document.getElementById('f-' + k); if (el) payload[k] = parseInt(el.value || 0, 10); });
 
   const res = await fetch(`/api/personagem/${PK}/salvar-geral/`, {
     method: 'POST',
     headers: {'Content-Type': 'application/json', 'X-CSRFToken': CSRF},
     body: JSON.stringify(payload)
   });
-  const data = await res.json();
-  if (data.status === 'ok') {
-    document.getElementById('prof-display').textContent = data.bonus_proficiencia;
-    document.getElementById('total-po').textContent = `${data.total_em_po} PO`;
-    for (const [attr, mod] of Object.entries(data.mods)) {
-      const el = document.getElementById(`mod-${attr}`);
-      if (el) el.textContent = mod >= 0 ? `+${mod}` : mod;
+  if (res.ok) {
+    const data = await res.json();
+    if (data.mods) {
+      for (const [attr, mod] of Object.entries(data.mods)) {
+        const el = document.getElementById('mod-' + attr);
+        if (el) el.textContent = (mod >= 0 ? '+' : '') + mod;
+      }
     }
-    mostrarToast('✓ Ficha atualizada com sucesso!');
+    if (document.getElementById('prof-display')) document.getElementById('prof-display').textContent = data.bonus_proficiencia;
+    if (document.getElementById('total-po')) document.getElementById('total-po').textContent = data.total_em_po + ' PO';
+    showToast('Alterações salvas com sucesso!');
+    setTimeout(() => location.reload(), 500);
+  } else {
+    showToast('Erro ao salvar alterações.', true);
   }
 }
 
-// --- MODAL DE FOTO ---
-function abrirModalFoto() { document.getElementById('foto-modal').classList.add('open'); }
-function fecharModalFoto() { document.getElementById('foto-modal').classList.remove('open'); }
-
-async function salvarFoto(e) {
-  e.preventDefault();
-  const fd = new FormData();
-  fd.append('acao', 'salvar');
-  const fileInput = document.getElementById('foto-file');
-  const urlInput = document.getElementById('foto-url');
-  if (fileInput.files.length > 0) {
-    fd.append('retrato', fileInput.files[0]);
-  }
-  fd.append('retrato_url', urlInput.value);
-
-  const res = await fetch(`/api/personagem/${PK}/foto/`, {
+async function alterarPV(delta) {
+  const res = await fetch(`/api/personagem/${PK}/pv/`, {
     method: 'POST',
-    headers: {'X-CSRFToken': CSRF},
-    body: fd
+    headers: {'Content-Type': 'application/json', 'X-CSRFToken': CSRF},
+    body: JSON.stringify({delta})
   });
-  const data = await res.json();
-  const img = document.getElementById('portrait-img');
-  if (data.imagem_url) {
-    img.src = data.imagem_url;
-    img.style.display = 'block';
+  if (res.ok) {
+    const d = await res.json();
+    if (document.getElementById('pv-text')) document.getElementById('pv-text').textContent = `${d.pv_atual} / ${d.pv_max}`;
+    if (document.getElementById('pv-bar')) document.getElementById('pv-bar').style.width = d.percentual + '%';
+    appendLogLocal((delta > 0 ? `Curado em +${delta} PV` : `Sofreu ${Math.abs(delta)} de dano`) + ` (${d.pv_atual}/${d.pv_max} PV).`);
   }
-  fecharModalFoto();
-  mostrarToast('📷 Foto atualizada!');
 }
 
-async function excluirFoto() {
-  const fd = new FormData();
-  fd.append('acao', 'excluir');
-  await fetch(`/api/personagem/${PK}/foto/`, {
+async function toggleSalvaguarda(campo) {
+  const res = await fetch(`/api/personagem/${PK}/salvaguarda/`, {
     method: 'POST',
-    headers: {'X-CSRFToken': CSRF},
-    body: fd
+    headers: {'Content-Type': 'application/json', 'X-CSRFToken': CSRF},
+    body: JSON.stringify({campo})
   });
-  const img = document.getElementById('portrait-img');
-  img.src = '';
-  img.style.display = 'none';
-  document.getElementById('foto-url').value = '';
-  fecharModalFoto();
-  mostrarToast('Foto removida.');
+  if (res.ok) {
+    const d = await res.json();
+    document.getElementById('save-bonus-' + campo).textContent = (d.bonus >= 0 ? '+' : '') + d.bonus;
+    document.getElementById('save-row-' + campo).classList.toggle('is-proficient', d.proficiente);
+  }
 }
 
-// --- MODAIS DINÂMICOS PARA AÇÕES, MAGIAS, IDIOMAS, CARACTERÍSTICAS E ITENS ---
+async function togglePericia(periciaId) {
+  const res = await fetch(`/api/personagem/${PK}/pericia/${periciaId}/`, {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json', 'X-CSRFToken': CSRF}
+  });
+  if (res.ok) {
+    const d = await res.json();
+    document.getElementById('pericia-bonus-' + periciaId).textContent = (d.bonus >= 0 ? '+' : '') + d.bonus;
+    document.getElementById('pericia-row-' + periciaId).classList.toggle('is-proficient', d.proficiente);
+  }
+}
+
+function rolarFormula(nome, formula) {
+  const m = formula.match(/^\s*(\d+)d(\d+)\s*([+-]\s*\d+)?\s*$/i);
+  if (!m) {
+    const msg = `${nome} (${formula})`;
+    appendLogLocal(msg);
+    fetch(`/api/personagem/${PK}/log/`, {method:'POST', headers:{'Content-Type':'application/json','X-CSRFToken':CSRF}, body:JSON.stringify({mensagem:msg})});
+    return;
+  }
+  const qtd = parseInt(m[1], 10), faces = parseInt(m[2], 10), mod = m[3] ? parseInt(m[3].replace(/\s+/g, ''), 10) : 0;
+  let rolls = [], soma = 0;
+  for (let i=0; i<qtd; i++) { const r = Math.floor(Math.random()*faces)+1; rolls.push(r); soma += r; }
+  const total = soma + mod;
+  const msg = `${nome} [${formula}]: [${rolls.join(', ')}]${mod ? (mod > 0 ? '+'+mod : mod) : ''} = ${total}`;
+  appendLogLocal(msg);
+  showToast(`Rolagem: ${total}`);
+  fetch(`/api/personagem/${PK}/log/`, {method:'POST', headers:{'Content-Type':'application/json','X-CSRFToken':CSRF}, body:JSON.stringify({mensagem:msg})});
+}
+
+let modalState = { tipo: null, operacao: 'criar', id: null };
 const SCHEMAS = {
-  acao: {
-    titulo: 'Ação de Combate',
-    fields: [
-      {name: 'simbolo', label: 'Símbolo / Ícone', type: 'text', default: '⚔'},
-      {name: 'nome', label: 'Nome da Ação', type: 'text', required: true},
-      {name: 'descricao', label: 'Descrição / Alcance / Dano', type: 'text', required: true},
-      {name: 'formula_dado', label: 'Fórmula de Rolagem (ex: 1d20+5)', type: 'text', default: '1d20+5'}
-    ]
-  },
-  magia: {
-    titulo: 'Magia / Truque',
-    fields: [
-      {name: 'nome', label: 'Nome da Magia', type: 'text', required: true},
-      {name: 'nivel', label: 'Círculo (0 = Truque)', type: 'number', default: 1},
-      {name: 'escola', label: 'Escola de Magia', type: 'text', default: 'Adivinhação'},
-      {name: 'tempo_conjuracao', label: 'Tempo de Conjuração', type: 'text', default: '1 Ação'},
-      {name: 'alcance', label: 'Alcance', type: 'text', default: '18m'},
-      {name: 'descricao', label: 'Efeito / Descrição', type: 'textarea'}
-    ]
-  },
-  idioma: {
-    titulo: 'Idioma',
-    fields: [
-      {name: 'nome', label: 'Idioma', type: 'text', required: true},
-      {name: 'alfabeto', label: 'Alfabeto', type: 'text', default: 'Comum'},
-      {name: 'observacao', label: 'Origem / Observação', type: 'text', placeholder: 'Ex: Nativo, Antecedente...'}
-    ]
-  },
-  car_classe: {
-    titulo: 'Característica de Classe',
-    fields: [
-      {name: 'titulo', label: 'Título da Característica', type: 'text', required: true},
-      {name: 'nivel_obtido', label: 'Classe / Nível', type: 'text', default: 'Nível 1'},
-      {name: 'descricao', label: 'Descrição', type: 'textarea', required: true}
-    ]
-  },
-  car_especie: {
-    titulo: 'Característica de Espécie',
-    fields: [
-      {name: 'titulo', label: 'Título da Característica', type: 'text', required: true},
-      {name: 'descricao', label: 'Descrição', type: 'textarea', required: true}
-    ]
-  },
-  item: {
-    titulo: 'Item / Equipamento',
-    fields: [
-      {name: 'nome', label: 'Nome do Item', type: 'text', required: true},
-      {name: 'quantidade', label: 'Quantidade', type: 'number', default: 1},
-      {name: 'peso', label: 'Peso', type: 'text', default: '0,5 kg'},
-      {name: 'detalhes', label: 'Detalhes / Propriedades', type: 'text'}
-    ]
-  }
+  acao: [
+    {name:'simbolo', label:'Símbolo', type:'text', def:'⚔'},
+    {name:'nome', label:'Nome da Ação', type:'text', def:''},
+    {name:'formula_dado', label:'Fórmula de Dado', type:'text', def:'1d20+5'},
+    {name:'descricao', label:'Descrição', type:'text', def:''},
+  ],
+  magia: [
+    {name:'nome', label:'Nome da Magia', type:'text', def:''},
+    {name:'nivel', label:'Círculo (0 = Truque)', type:'number', def:1},
+    {name:'escola', label:'Escola', type:'text', def:'Evocação'},
+    {name:'tempo_conjuracao', label:'Tempo de Conjuração', type:'text', def:'1 Ação'},
+    {name:'alcance', label:'Alcance', type:'text', def:'18m'},
+    {name:'descricao', label:'Descrição', type:'textarea', def:''},
+  ],
+  car_classe: [
+    {name:'titulo', label:'Título', type:'text', def:''},
+    {name:'nivel_obtido', label:'Nível / Origem', type:'text', def:'Nível 1'},
+    {name:'descricao', label:'Descrição', type:'textarea', def:''},
+  ],
+  car_especie: [
+    {name:'titulo', label:'Título do Traço', type:'text', def:''},
+    {name:'descricao', label:'Descrição', type:'textarea', def:''},
+  ],
+  idioma: [
+    {name:'nome', label:'Idioma', type:'text', def:''},
+    {name:'alfabeto', label:'Alfabeto', type:'text', def:'Comum'},
+    {name:'observacao', label:'Observação', type:'text', def:''},
+  ],
+  recurso: [
+    {name:'nome', label:'Nome do Recurso', type:'text', def:''},
+    {name:'atual', label:'Atual', type:'number', def:2},
+    {name:'maximo', label:'Máximo', type:'number', def:2},
+    {name:'descricao_extra', label:'Recarga / Observação', type:'text', def:''},
+  ],
+  item: [
+    {name:'nome', label:'Nome do Item', type:'text', def:''},
+    {name:'quantidade', label:'Quantidade', type:'number', def:1},
+    {name:'peso', label:'Peso', type:'text', def:'0,5 kg'},
+    {name:'detalhes', label:'Detalhes', type:'text', def:''},
+  ],
 };
 
-function abrirModal(tipo, operacao, dados = {}) {
-  modalState = { tipo, operacao, id: dados.id || null };
-  const schema = SCHEMAS[tipo];
-  document.getElementById('modal-title').textContent = `${operacao === 'criar' ? 'Adicionar' : 'Editar'} ${schema.titulo}`;
-
-  const container = document.getElementById('modal-fields');
+function abrirModal(tipo, operacao, id=null, valores={}) {
+  modalState = { tipo, operacao, id };
+  document.getElementById('modal-titulo').textContent = (operacao === 'editar' ? 'Editar ' : 'Adicionar ') + tipo;
+  const container = document.getElementById('modal-campos');
   container.innerHTML = '';
-  schema.fields.forEach(f => {
-    const val = dados[f.name] !== undefined ? dados[f.name] : (f.default !== undefined ? f.default : '');
-    const req = f.required ? 'required' : '';
-    let inputHtml = '';
+  (SCHEMAS[tipo] || []).forEach(f => {
+    const val = valores[f.name] !== undefined ? valores[f.name] : f.def;
+    const div = document.createElement('div');
+    div.className = 'field-group';
     if (f.type === 'textarea') {
-      inputHtml = `<textarea name="${f.name}" rows="3" ${req}>${val}</textarea>`;
+      div.innerHTML = `<label>${f.label}</label><textarea name="${f.name}" rows="3">${val}</textarea>`;
     } else {
-      inputHtml = `<input type="${f.type}" name="${f.name}" value="${String(val).replace(/"/g, '&quot;')}" placeholder="${f.placeholder || ''}" ${req}>`;
+      div.innerHTML = `<label>${f.label}</label><input type="${f.type}" name="${f.name}" value="${String(val).replace(/"/g, '&quot;')}">`;
     }
-    container.innerHTML += `<div class="field-group"><label>${f.label}</label>${inputHtml}</div>`;
+    container.appendChild(div);
   });
-
   document.getElementById('crud-modal').classList.add('open');
 }
 
@@ -781,17 +756,17 @@ function fecharModal() {
 
 async function submeterModal(e) {
   e.preventDefault();
-  const form = document.getElementById('modal-form');
-  const formData = new FormData(form);
+  const fd = new FormData(e.target);
   const payload = { operacao: modalState.operacao, id: modalState.id };
-  formData.forEach((v, k) => payload[k] = v);
-
+  for (const [k, v] of fd.entries()) payload[k] = v;
   const res = await fetch(`/api/personagem/${PK}/crud/${modalState.tipo}/`, {
     method: 'POST',
     headers: {'Content-Type': 'application/json', 'X-CSRFToken': CSRF},
     body: JSON.stringify(payload)
   });
   if (res.ok) {
+    fecharModal();
+    showToast('Salvo!');
     location.reload();
   }
 }
@@ -803,70 +778,41 @@ async function excluirItem(tipo, id) {
     headers: {'Content-Type': 'application/json', 'X-CSRFToken': CSRF},
     body: JSON.stringify({ operacao: 'excluir', id })
   });
-  if (res.ok) {
-    location.reload();
-  }
+  if (res.ok) location.reload();
 }
 
-// --- PV, SALVAGUARDAS, PERÍCIAS E DADOS ---
-async function alterarPV(delta) {
-  const res = await fetch(`/api/personagem/${PK}/pv/`, {
+function abrirModalFoto() { document.getElementById('foto-modal').classList.add('open'); }
+function fecharModalFoto() { document.getElementById('foto-modal').classList.remove('open'); }
+
+async function salvarFoto(e) {
+  e.preventDefault();
+  const fd = new FormData(e.target);
+  fd.append('acao', 'salvar');
+  const res = await fetch(`/api/personagem/${PK}/foto/`, {
     method: 'POST',
-    headers: {'Content-Type': 'application/json', 'X-CSRFToken': CSRF},
-    body: JSON.stringify({delta})
+    headers: {'X-CSRFToken': CSRF},
+    body: fd
   });
-  const data = await res.json();
-  document.getElementById('pv-display').innerHTML = `${data.pv_atual} <small>/ ${data.pv_max}</small>`;
-  document.getElementById('pv-bar').style.width = `${data.percentual}%`;
+  if (res.ok) { fecharModalFoto(); location.reload(); }
 }
 
-async function toggleSalvaguarda(campo) {
-  const res = await fetch(`/api/personagem/${PK}/salvaguarda/`, {
+async function removerFoto() {
+  const fd = new FormData();
+  fd.append('acao', 'excluir');
+  const res = await fetch(`/api/personagem/${PK}/foto/`, {
     method: 'POST',
-    headers: {'Content-Type': 'application/json', 'X-CSRFToken': CSRF},
-    body: JSON.stringify({campo})
+    headers: {'X-CSRFToken': CSRF},
+    body: fd
   });
-  const data = await res.json();
-  const sinal = data.bonus >= 0 ? `+${data.bonus}` : data.bonus;
-  document.getElementById(`save-bonus-${campo}`).textContent = sinal;
-  document.getElementById(`save-row-${campo}`).classList.toggle('is-proficient', data.proficiente);
-}
-
-async function togglePericia(periciaId) {
-  const res = await fetch(`/api/personagem/${PK}/pericia/${periciaId}/`, {
-    method: 'POST',
-    headers: {'X-CSRFToken': CSRF}
-  });
-  const data = await res.json();
-  const sinal = data.bonus >= 0 ? `+${data.bonus}` : data.bonus;
-  document.getElementById(`pericia-bonus-${periciaId}`).textContent = sinal;
-  document.getElementById(`pericia-row-${periciaId}`).classList.toggle('is-proficient', data.proficiente);
-}
-
-async function rolarDado(nome, formula) {
-  const match = formula.match(/(\d+)d(\d+)([+-]\d+)?/);
-  if (!match) return;
-  const qtd = parseInt(match[1]), faces = parseInt(match[2]), mod = parseInt(match[3] || 0);
-  let soma = 0;
-  for (let i = 0; i < qtd; i++) soma += Math.floor(Math.random() * faces) + 1;
-  const total = soma + mod;
-  const msg = `Rolou ${nome} (${formula}): [${soma}] ${mod >= 0 ? '+'+mod : mod} = ${total}`;
-
-  await fetch(`/api/personagem/${PK}/log/`, {
-    method: 'POST',
-    headers: {'Content-Type': 'application/json', 'X-CSRFToken': CSRF},
-    body: JSON.stringify({mensagem: msg})
-  });
-  const logBox = document.getElementById('session-log');
-  logBox.innerHTML = `<div>[Agora] ${msg}</div>` + logBox.innerHTML;
+  if (res.ok) { fecharModalFoto(); location.reload(); }
 }
 
 async function limparLogs() {
-  await fetch(`/api/personagem/${PK}/log/limpar/`, {
+  const res = await fetch(`/api/personagem/${PK}/log/limpar/`, {
     method: 'POST',
     headers: {'X-CSRFToken': CSRF}
   });
-  document.getElementById('session-log').innerHTML = '';
+  if (res.ok) document.getElementById('session-log').innerHTML = '<div>Nenhum registro ainda.</div>';
 }
 </script>
 </body>

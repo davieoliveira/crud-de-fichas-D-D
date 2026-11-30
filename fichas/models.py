@@ -1,5 +1,8 @@
 import math
+from django.conf import settings
 from django.db import models
+from django.db.models.signals import post_save
+from django.dispatch import receiver
 
 ATRIBUTOS_CHOICES = [
     ('FOR', 'Força'),
@@ -10,7 +13,85 @@ ATRIBUTOS_CHOICES = [
     ('CAR', 'Carisma'),
 ]
 
+
+class PerfilUsuario(models.Model):
+    PAPEL_JOGADOR = 'JOGADOR'
+    PAPEL_MESTRE = 'MESTRE'
+    PAPEL_CHOICES = [
+        (PAPEL_JOGADOR, 'Jogador'),
+        (PAPEL_MESTRE, 'Mestre'),
+    ]
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='perfil'
+    )
+    papel = models.CharField(
+        max_length=10,
+        choices=PAPEL_CHOICES,
+        default=PAPEL_JOGADOR,
+        verbose_name='Papel'
+    )
+
+    @property
+    def is_mestre(self):
+        return self.papel == self.PAPEL_MESTRE or self.user.is_superuser
+
+    @property
+    def is_jogador(self):
+        return not self.is_mestre
+
+    def __str__(self):
+        return f"{self.user.username} ({self.get_papel_display()})"
+
+
+@receiver(post_save, sender=settings.AUTH_USER_MODEL)
+def criar_perfil_usuario(sender, instance, created, **kwargs):
+    if created:
+        papel = PerfilUsuario.PAPEL_MESTRE if instance.is_superuser else PerfilUsuario.PAPEL_JOGADOR
+        PerfilUsuario.objects.get_or_create(user=instance, defaults={'papel': papel})
+
+
+class Campanha(models.Model):
+    nome = models.CharField(max_length=120, verbose_name='Nome da Campanha')
+    descricao = models.TextField(blank=True, verbose_name='Descrição / Sinopse')
+    ato_atual = models.CharField(max_length=80, default='Ato I', verbose_name='Ato / Capítulo Atual')
+    mestre = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='campanhas_mestradas',
+        verbose_name='Mestre'
+    )
+    ativa = models.BooleanField(default=True, verbose_name='Campanha Ativa')
+    criada_em = models.DateTimeField(auto_now_add=True)
+    atualizada_em = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-atualizada_em']
+
+    def __str__(self):
+        return f"{self.nome} (Mestre: {self.mestre.username})"
+
+
 class Personagem(models.Model):
+    jogador = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='personagens',
+        null=True,
+        blank=True,
+        verbose_name='Jogador'
+    )
+    campanha = models.ForeignKey(
+        Campanha,
+        on_delete=models.SET_NULL,
+        related_name='personagens',
+        null=True,
+        blank=True,
+        verbose_name='Campanha Vinculada'
+    )
+
     titulo_campanha = models.CharField(max_length=120, default="Crônicas dos Reinos · Registro de Aventureiro")
     ato_campanha = models.CharField(max_length=80, default="Campanha · Ato I")
     eyebrow = models.CharField(max_length=100, default="Grimório Arcano · Nível 3")

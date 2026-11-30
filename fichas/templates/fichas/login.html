@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <title>Entrar — Crônicas & Dados</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body { background:#090b0e; color:#e8e5dc; font-family:Inter,sans-serif; margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center; padding:24px; }
+    .card { width:100%; max-width:420px; background:#151c22; border:1px solid rgba(198,166,107,.45); border-radius:6px; padding:32px; box-shadow:0 20px 45px rgba(0,0,0,.6); }
+    .brand { font-family:Cinzel,serif; color:#e2c58c; font-size:22px; text-align:center; letter-spacing:.08em; margin:0 0 6px; }
+    .sub { text-align:center; color:#9ba6ad; font-size:13px; margin-bottom:24px; }
+    label { display:block; font-size:11px; text-transform:uppercase; color:#c6a66b; margin-bottom:5px; letter-spacing:.05em; }
+    input[type="text"], input[type="password"] {
+      width:100%; background:#0c1115; border:1px solid #485661; color:#e8e5dc;
+      padding:10px 12px; border-radius:4px; margin-bottom:16px; box-sizing:border-box; font-size:14px;
+    }
+    input:focus { outline:none; border-color:#c6a66b; }
+    .btn-gold { width:100%; background:#c6a66b; color:#121518; border:0; padding:11px; font-weight:700; cursor:pointer; border-radius:4px; font-size:13px; text-transform:uppercase; letter-spacing:.05em; }
+    .btn-gold:hover { background:#e2c58c; }
+    .error-box { background:rgba(169,76,76,.18); border:1px solid #a94c4c; color:#ebb6b6; padding:10px 12px; border-radius:4px; font-size:13px; margin-bottom:16px; }
+    .footer-link { text-align:center; margin-top:18px; font-size:13px; color:#9ba6ad; }
+    .footer-link a { color:#e2c58c; text-decoration:none; font-weight:600; }
+    .hint { margin-top:18px; padding-top:14px; border-top:1px solid rgba(198,166,107,.2); font-size:12px; color:#9ba6ad; line-height:1.5; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1 class="brand">Crônicas & Dados</h1>
+    <p class="sub">Acesse o Grimório como Jogador ou Mestre</p>
+
+    {% if form.errors %}
+      <div class="error-box">Usuário ou senha inválidos. Verifique seus dados e tente novamente.</div>
+    {% endif %}
+
+    <form method="post">
+      {% csrf_token %}
+      {% if request.GET.next %}
+        <input type="hidden" name="next" value="{{ request.GET.next }}">
+      {% endif %}
+      <label for="id_username">Usuário</label>
+      <input type="text" name="username" id="id_username" autofocus required placeholder="Seu nome de usuário">
+
+      <label for="id_password">Senha</label>
+      <input type="password" name="password" id="id_password" required placeholder="Sua senha">
+
+      <button type="submit" class="btn-gold">Entrar no Grimório</button>
+    </form>
+
+    <div class="footer-link">
+      Ainda não tem conta? <a href="{% url 'cadastro' %}">Criar conta</a>
+    </div>
+
+    <div class="hint">
+      <strong>Contas de demonstração (seed):</strong><br>
+      Mestre: <code>mestre</code> / <code>mestre123</code><br>
+      Jogador: <code>jogador</code> / <code>jogador123</code>
+    </div>
+  </div>
+</body>
+</html>

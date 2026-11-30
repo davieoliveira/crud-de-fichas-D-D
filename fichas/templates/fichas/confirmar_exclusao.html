@@ -2,10 +2,10 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8">
-  <title>Excluir {{ p.nome }}</title>
+  <title>Excluir {{ p.nome }} — Crônicas & Dados</title>
   <style>
     body { background:#090b0e; color:#e8e5dc; font-family:Inter,sans-serif; padding:40px; }
-    .card { max-width:500px; margin:auto; background:#151c22; border:1px solid #a94c4c; padding:28px; border-radius:4px; }
+    .card { max-width:500px; margin:auto; background:#151c22; border:1px solid #a94c4c; padding:28px; border-radius:6px; }
     h2 { color:#ebb6b6; margin-top:0; }
     .btn-danger { background:#a94c4c; color:#fff; border:0; padding:10px 18px; font-weight:700; cursor:pointer; border-radius:4px; }
     .btn-cancel { color:#9ba6ad; margin-left:14px; text-decoration:none; }
@@ -13,12 +13,12 @@
 </head>
 <body>
   <div class="card">
-    <h2>Excluir {{ p.nome }}?</h2>
-    <p>Essa ação apagará permanentemente a ficha e todos os itens associados do banco de dados.</p>
+    <h2>Excluir personagem "{{ p.nome }}"?</h2>
+    <p>Essa ação removerá a ficha e todos os seus registros vinculados (perícias, magias, equipamentos e histórico).</p>
     <form method="post">
       {% csrf_token %}
       <button type="submit" class="btn-danger">Confirmar Exclusão</button>
-      <a href="{% url 'ficha_detalhe' p.pk %}" class="btn-cancel">Cancelar</a>
+      <a href="{% url 'lista_personagens' %}" class="btn-cancel">Cancelar</a>
     </form>
   </div>
 </body>

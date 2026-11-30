@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <title>{{ titulo }} — Crônicas & Dados</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    body { background:#090b0e; color:#e8e5dc; font-family:Inter,sans-serif; padding:40px; }
+    .card { max-width:580px; margin:auto; background:#151c22; border:1px solid #c6a66b; padding:28px; border-radius:6px; }
+    h2 { font-family:Cinzel,serif; color:#e2c58c; margin-top:0; }
+    label { display:block; font-size:11px; text-transform:uppercase; color:#c6a66b; margin-bottom:5px; }
+    input[type="text"], textarea { width:100%; background:#0c1115; border:1px solid #485661; color:#e8e5dc; padding:9px 12px; margin-bottom:16px; border-radius:4px; box-sizing:border-box; font-family:inherit; }
+    .check-row { display:flex; align-items:center; gap:8px; margin-bottom:20px; font-size:13px; }
+    .btn-gold { background:#c6a66b; color:#121518; border:0; padding:10px 18px; font-weight:700; cursor:pointer; border-radius:4px; }
+    .btn-cancel { color:#9ba6ad; margin-left:14px; text-decoration:none; font-size:13px; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h2>{{ titulo }}</h2>
+    <form method="post">
+      {% csrf_token %}
+      <label for="id_nome">Nome da Campanha</label>
+      {{ form.nome }}
+
+      <label for="id_ato_atual">Ato / Capítulo Atual</label>
+      {{ form.ato_atual }}
+
+      <label for="id_descricao">Descrição / Sinopse</label>
+      {{ form.descricao }}
+
+      <label class="check-row">
+        {{ form.ativa }} Campanha Ativa
+      </label>
+
+      <button type="submit" class="btn-gold">Salvar Campanha</button>
+      <a href="{% url 'lista_campanhas' %}" class="btn-cancel">Cancelar</a>
+    </form>
+  </div>
+</body>
+</html>

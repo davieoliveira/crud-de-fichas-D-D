@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <title>Campanhas do Mestre — Crônicas & Dados</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    body { background:#090b0e; color:#e8e5dc; font-family:Inter,sans-serif; margin:0; padding:32px; }
+    .container { max-width:1160px; margin:auto; }
+    .nav-bar { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; border-bottom:1px solid #c6a66b55; padding-bottom:16px; margin-bottom:24px; }
+    h1 { font-family:Cinzel,serif; color:#e2c58c; margin:0; font-size:24px; letter-spacing:.08em; }
+    .nav-links { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+    .btn-gold { background:#c6a66b; color:#121518; padding:9px 16px; text-decoration:none; font-weight:700; border-radius:4px; font-size:12px; text-transform:uppercase; border:0; cursor:pointer; }
+    .btn-outline { border:1px solid #c6a66b66; color:#e8e5dc; padding:8px 14px; text-decoration:none; border-radius:4px; font-size:12px; background:transparent; cursor:pointer; }
+    .btn-danger { border:1px solid #a94c4c; color:#ebb6b6; padding:8px 12px; text-decoration:none; border-radius:4px; font-size:12px; }
+    .badge-role { background:rgba(198,166,107,.2); border:1px solid #c6a66b; color:#e2c58c; padding:4px 10px; border-radius:20px; font-size:11px; font-weight:700; }
+    .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(340px, 1fr)); gap:20px; }
+    .card { background:#151c22; border:1px solid #c6a66b44; border-radius:6px; padding:22px; display:flex; flex-direction:column; justify-content:space-between; gap:16px; }
+    .card h2 { font-family:Cinzel,serif; margin:0 0 6px; color:#e2c58c; font-size:20px; }
+    .ato { color:#c6a66b; font-size:12px; font-weight:600; margin-bottom:8px; }
+    .desc { color:#9ba6ad; font-size:13px; line-height:1.5; margin:0 0 12px; }
+    .chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+    .chip { background:#0c1115; border:1px solid #c6a66b44; padding:4px 9px; border-radius:4px; font-size:11px; color:#e8e5dc; }
+    .actions { display:flex; gap:8px; flex-wrap:wrap; border-top:1px solid rgba(255,255,255,.06); padding-top:14px; }
+    .msg { background:rgba(72,158,107,.18); border:1px solid #489e6b; color:#b8f0ce; padding:10px 14px; border-radius:4px; margin-bottom:18px; font-size:13px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="nav-bar">
+      <div>
+        <h1>Crônicas & Dados · Campanhas</h1>
+        <small style="color:#9ba6ad;">Gerencie suas mesas e vincule fichas dos jogadores</small>
+      </div>
+      <div class="nav-links">
+        <span class="badge-role">Mestre: {{ request.user.first_name|default:request.user.username }}</span>
+        <a href="{% url 'lista_personagens' %}" class="btn-outline">Todas as Fichas</a>
+        <a href="{% url 'criar_campanha' %}" class="btn-gold">+ Nova Campanha</a>
+        <form method="post" action="{% url 'logout' %}" style="margin:0;">
+          {% csrf_token %}
+          <button type="submit" class="btn-outline">Sair</button>
+        </form>
+      </div>
+    </div>
+
+    {% for message in messages %}
+      <div class="msg">{{ message }}</div>
+    {% endfor %}
+
+    <div class="grid">
+      {% for c in campanhas %}
+      <div class="card">
+        <div>
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <span class="ato">{{ c.ato_atual }}</span>
+            <span style="font-size:11px; color:{% if c.ativa %}#489e6b{% else %}#9ba6ad{% endif %};">
+              {% if c.ativa %}● Ativa{% else %}○ Encerrada{% endif %}
+            </span>
+          </div>
+          <h2>{{ c.nome }}</h2>
+          <p class="desc">{{ c.descricao|default:"Sem descrição cadastrada."|truncatechars:140 }}</p>
+
+          <div style="font-size:11px; text-transform:uppercase; color:#c6a66b; margin-bottom:6px;">
+            Fichas Vinculadas ({{ c.personagens.count }})
+          </div>
+          <div class="chips">
+            {% for p in c.personagens.all %}
+              <span class="chip">{{ p.nome }} <small style="color:#9ba6ad;">({{ p.jogador.username|default:"Sem jogador" }})</small></span>
+            {% empty %}
+              <span style="font-size:12px; color:#9ba6ad;">Nenhuma ficha vinculada ainda.</span>
+            {% endfor %}
+          </div>
+        </div>
+
+        <div class="actions">
+          <a href="{% url 'detalhe_campanha' c.pk %}" class="btn-gold">Gerenciar Mesa</a>
+          <a href="{% url 'editar_campanha' c.pk %}" class="btn-outline">Editar</a>
+          <a href="{% url 'excluir_campanha' c.pk %}" class="btn-danger">Excluir</a>
+        </div>
+      </div>
+      {% empty %}
+      <p>Você ainda não criou nenhuma campanha. Clique em <strong>+ Nova Campanha</strong> para começar.</p>
+      {% endfor %}
+    </div>
+  </div>
+</body>
+</html>

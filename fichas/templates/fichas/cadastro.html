@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <title>Criar Conta — Crônicas & Dados</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body { background:#090b0e; color:#e8e5dc; font-family:Inter,sans-serif; margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center; padding:24px; }
+    .card { width:100%; max-width:480px; background:#151c22; border:1px solid rgba(198,166,107,.45); border-radius:6px; padding:32px; box-shadow:0 20px 45px rgba(0,0,0,.6); }
+    .brand { font-family:Cinzel,serif; color:#e2c58c; font-size:22px; text-align:center; letter-spacing:.08em; margin:0 0 6px; }
+    .sub { text-align:center; color:#9ba6ad; font-size:13px; margin-bottom:22px; }
+    .field { margin-bottom:14px; }
+    label { display:block; font-size:11px; text-transform:uppercase; color:#c6a66b; margin-bottom:5px; letter-spacing:.05em; }
+    input[type="text"], input[type="email"], input[type="password"] {
+      width:100%; background:#0c1115; border:1px solid #485661; color:#e8e5dc;
+      padding:9px 12px; border-radius:4px; box-sizing:border-box; font-size:14px;
+    }
+    .role-options { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+    .role-card { background:#0c1115; border:1px solid #485661; border-radius:4px; padding:12px; cursor:pointer; display:flex; align-items:flex-start; gap:8px; }
+    .role-card:has(input:checked) { border-color:#c6a66b; background:rgba(198,166,107,.12); }
+    .role-card input { margin-top:3px; accent-color:#c6a66b; }
+    .role-card strong { display:block; color:#e2c58c; font-size:13px; text-transform:none; }
+    .role-card small { display:block; color:#9ba6ad; font-size:11px; text-transform:none; margin-top:2px; }
+    .btn-gold { width:100%; background:#c6a66b; color:#121518; border:0; padding:11px; font-weight:700; cursor:pointer; border-radius:4px; font-size:13px; text-transform:uppercase; margin-top:6px; }
+    .error-list { color:#ebb6b6; font-size:12px; margin:4px 0 0; padding-left:16px; }
+    .footer-link { text-align:center; margin-top:16px; font-size:13px; color:#9ba6ad; }
+    .footer-link a { color:#e2c58c; text-decoration:none; font-weight:600; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1 class="brand">Crônicas & Dados</h1>
+    <p class="sub">Crie seu perfil de Jogador ou Mestre de Jogo</p>
+
+    <form method="post">
+      {% csrf_token %}
+
+      <div class="field">
+        <label>Tipo de Conta</label>
+        <div class="role-options">
+          <label class="role-card">
+            <input type="radio" name="papel" value="JOGADOR" {% if form.papel.value != 'MESTRE' %}checked{% endif %}>
+            <div>
+              <strong>Jogador</strong>
+              <small>Cria e gerencia suas próprias fichas.</small>
+            </div>
+          </label>
+          <label class="role-card">
+            <input type="radio" name="papel" value="MESTRE" {% if form.papel.value == 'MESTRE' %}checked{% endif %}>
+            <div>
+              <strong>Mestre</strong>
+              <small>Cria campanhas, gerencia e vincula todas as fichas.</small>
+            </div>
+          </label>
+        </div>
+        {{ form.papel.errors }}
+      </div>
+
+      <div class="field">
+        <label for="id_first_name">Nome / Apelido</label>
+        {{ form.first_name }}
+        {{ form.first_name.errors }}
+      </div>
+
+      <div class="field">
+        <label for="id_username">Nome de Usuário (login)</label>
+        {{ form.username }}
+        {{ form.username.errors }}
+      </div>
+
+      <div class="field">
+        <label for="id_email">E-mail (opcional)</label>
+        {{ form.email }}
+        {{ form.email.errors }}
+      </div>
+
+      <div class="field">
+        <label for="id_password1">Senha</label>
+        {{ form.password1 }}
+        {{ form.password1.errors }}
+      </div>
+
+      <div class="field">
+        <label for="id_password2">Confirmar Senha</label>
+        {{ form.password2 }}
+        {{ form.password2.errors }}
+      </div>
+
+      <button type="submit" class="btn-gold">Cadastrar e Entrar</button>
+    </form>
+
+    <div class="footer-link">
+      Já possui conta? <a href="{% url 'login' %}">Fazer login</a>
+    </div>
+  </div>
+</body>
+</html>
