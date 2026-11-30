@@ -10,6 +10,9 @@ from django.shortcuts import render, get_object_or_404, redirect
 from django.views.decorators.http import require_POST
 from .models import (
     PerfilUsuario, Campanha,
+    EspecieModelo, TracoEspecieModelo,
+    ClasseModelo, CaracteristicaClasseModelo,
+    SubclasseModelo, CaracteristicaSubclasseModelo,
     Personagem, Pericia, AcaoCombate, Magia,
     Recurso, CaracteristicaClasse, CaracteristicaEspecie,
     Idioma, ItemEquipamento, MembroGrupo, RegistroLog
@@ -64,6 +67,89 @@ def mestre_required(view_func):
             return redirect('lista_personagens')
         return view_func(request, *args, **kwargs)
     return _wrapped
+
+
+# --- FUNÇÕES DE APLICAÇÃO AUTOMÁTICA DO CATÁLOGO NA FICHA ---
+
+def aplicar_especie_na_ficha(personagem, especie, substituir_anteriores=True):
+    """Insere os traços e deslocamento da espécie selecionada na ficha."""
+    if not especie:
+        return
+    personagem.especie_modelo = especie
+    personagem.raca = especie.nome
+    if especie.deslocamento_padrao:
+        personagem.deslocamento = especie.deslocamento_padrao
+    personagem.save()
+
+    if substituir_anteriores:
+        personagem.caracteristicas_especie.filter(origem_catalogo='ESPECIE').delete()
+
+    for traco in especie.tracos.all():
+        CaracteristicaEspecie.objects.create(
+            personagem=personagem,
+            titulo=traco.titulo,
+            descricao=traco.descricao,
+            origem_catalogo='ESPECIE',
+        )
+
+
+def aplicar_classe_e_subclasse_na_ficha(personagem, classe=None, subclasse=None, substituir_anteriores=True):
+    """Insere automaticamente características de classe e subclasse, salvaguardas e rótulo na ficha."""
+    if subclasse and not classe:
+        classe = subclasse.classe
+
+    if classe:
+        personagem.classe_modelo = classe
+        # Aplica salvaguardas padrão configuradas pelo mestre na classe
+        if classe.salvaguardas_padrao:
+            siglas = {s.strip().upper() for s in classe.salvaguardas_padrao.split(',') if s.strip()}
+            mapa_saves = {
+                'FOR': 'save_for',
+                'DES': 'save_des',
+                'CON': 'save_con',
+                'INT': 'save_int',
+                'SAB': 'save_sab',
+                'CAR': 'save_car',
+            }
+            for sigla, campo in mapa_saves.items():
+                setattr(personagem, campo, sigla in siglas)
+
+    if subclasse and classe and subclasse.classe_id == classe.id:
+        personagem.subclasse_modelo = subclasse
+    elif not subclasse:
+        personagem.subclasse_modelo = None
+
+    # Atualiza o texto formatado de Classe & Nível
+    if personagem.classe_modelo:
+        if personagem.subclasse_modelo:
+            personagem.classe_nivel = f"{personagem.classe_modelo.nome} ({personagem.subclasse_modelo.nome}) {personagem.nivel}"
+        else:
+            personagem.classe_nivel = f"{personagem.classe_modelo.nome} {personagem.nivel}"
+
+    personagem.save()
+
+    if substituir_anteriores:
+        personagem.caracteristicas_classe.filter(origem_catalogo__in=['CLASSE', 'SUBCLASSE']).delete()
+
+    if personagem.classe_modelo:
+        for car in personagem.classe_modelo.caracteristicas.all():
+            CaracteristicaClasse.objects.create(
+                personagem=personagem,
+                titulo=car.titulo,
+                nivel_obtido=car.nivel_obtido or f"{personagem.classe_modelo.nome} · Nível 1",
+                descricao=car.descricao,
+                origem_catalogo='CLASSE',
+            )
+
+    if personagem.subclasse_modelo:
+        for sub_car in personagem.subclasse_modelo.caracteristicas.all():
+            CaracteristicaClasse.objects.create(
+                personagem=personagem,
+                titulo=sub_car.titulo,
+                nivel_obtido=sub_car.nivel_obtido or f"{personagem.subclasse_modelo.nome} · Nível 3",
+                descricao=sub_car.descricao,
+                origem_catalogo='SUBCLASSE',
+            )
 
 
 # --- AUTENTICAÇÃO ---
@@ -155,9 +241,22 @@ def criar_personagem(request):
                     personagem.titulo_campanha = camp.nome
                     personagem.ato_campanha = camp.ato_atual
             personagem.save()
+
             for nome, attr in PERICIAS_PADRAO_DND:
                 Pericia.objects.create(personagem=personagem, nome=nome, atributo=attr)
             Idioma.objects.create(personagem=personagem, nome="Comum", alfabeto="Comum")
+
+            # Aplica automaticamente traços da Espécie, Classe e Subclasse selecionadas
+            if personagem.especie_modelo:
+                aplicar_especie_na_ficha(personagem, personagem.especie_modelo, substituir_anteriores=True)
+            if personagem.classe_modelo or personagem.subclasse_modelo:
+                aplicar_classe_e_subclasse_na_ficha(
+                    personagem,
+                    classe=personagem.classe_modelo,
+                    subclasse=personagem.subclasse_modelo,
+                    substituir_anteriores=True
+                )
+
             RegistroLog.objects.create(
                 personagem=personagem,
                 mensagem=f"Ficha criada no grimório por {request.user.username}."
@@ -165,11 +264,17 @@ def criar_personagem(request):
             return redirect('ficha_detalhe', pk=personagem.pk)
     else:
         form = PersonagemNovoForm()
+
     campanhas_mestre = Campanha.objects.filter(mestre=request.user) if is_mestre else Campanha.objects.none()
+    especies_catalogo = EspecieModelo.objects.prefetch_related('tracos').all()
+    classes_catalogo = ClasseModelo.objects.prefetch_related('caracteristicas', 'subclasses__caracteristicas').all()
+
     return render(request, 'fichas/criar_personagem.html', {
         'form': form,
         'is_mestre': is_mestre,
         'campanhas_mestre': campanhas_mestre,
+        'especies_catalogo': especies_catalogo,
+        'classes_catalogo': classes_catalogo,
     })
 
 
@@ -184,32 +289,34 @@ def _build_salvaguardas(personagem):
     ]
 
 
+def _contexto_ficha(request, personagem, edit_mode):
+    is_mestre = _usuario_is_mestre(request.user)
+    campanhas_mestre = Campanha.objects.filter(mestre=request.user) if is_mestre else Campanha.objects.none()
+    especies_catalogo = EspecieModelo.objects.prefetch_related('tracos').all()
+    classes_catalogo = ClasseModelo.objects.prefetch_related('caracteristicas', 'subclasses__caracteristicas').all()
+    subclasses_catalogo = SubclasseModelo.objects.select_related('classe').prefetch_related('caracteristicas').all()
+    return {
+        'p': personagem,
+        'salvaguardas': _build_salvaguardas(personagem),
+        'edit_mode': edit_mode,
+        'is_mestre': is_mestre,
+        'campanhas_mestre': campanhas_mestre,
+        'especies_catalogo': especies_catalogo,
+        'classes_catalogo': classes_catalogo,
+        'subclasses_catalogo': subclasses_catalogo,
+    }
+
+
 @login_required
 def ficha_detalhe(request, pk):
     personagem = _get_personagem_autorizado(request.user, pk)
-    is_mestre = _usuario_is_mestre(request.user)
-    campanhas_mestre = Campanha.objects.filter(mestre=request.user) if is_mestre else Campanha.objects.none()
-    return render(request, 'fichas/ficha.html', {
-        'p': personagem,
-        'salvaguardas': _build_salvaguardas(personagem),
-        'edit_mode': False,
-        'is_mestre': is_mestre,
-        'campanhas_mestre': campanhas_mestre,
-    })
+    return render(request, 'fichas/ficha.html', _contexto_ficha(request, personagem, edit_mode=False))
 
 
 @login_required
 def editar_personagem(request, pk):
     personagem = _get_personagem_autorizado(request.user, pk)
-    is_mestre = _usuario_is_mestre(request.user)
-    campanhas_mestre = Campanha.objects.filter(mestre=request.user) if is_mestre else Campanha.objects.none()
-    return render(request, 'fichas/ficha.html', {
-        'p': personagem,
-        'salvaguardas': _build_salvaguardas(personagem),
-        'edit_mode': True,
-        'is_mestre': is_mestre,
-        'campanhas_mestre': campanhas_mestre,
-    })
+    return render(request, 'fichas/ficha.html', _contexto_ficha(request, personagem, edit_mode=True))
 
 
 @login_required
@@ -361,7 +468,159 @@ def campanha_desvincular_ficha(request, pk, personagem_pk):
     return redirect('detalhe_campanha', pk=campanha.pk)
 
 
-# --- APIs INLINE E MODAIS (CRUD EM TEMPO REAL) ---
+# --- GERENCIAR DADOS DE FICHA (CATÁLOGO DO MESTRE: CLASSES, SUBCLASSES, ESPÉCIES) ---
+
+@mestre_required
+def gerenciar_dados_ficha(request):
+    classes = ClasseModelo.objects.prefetch_related('caracteristicas', 'subclasses__caracteristicas').all()
+    especies = EspecieModelo.objects.prefetch_related('tracos').all()
+    return render(request, 'fichas/gerenciar_dados_ficha.html', {
+        'classes': classes,
+        'especies': especies,
+        'is_mestre': True,
+    })
+
+
+@mestre_required
+@require_POST
+def api_catalogo_crud(request, tipo):
+    data = json.loads(request.body)
+    operacao = data.get('operacao')  # 'criar', 'editar', 'excluir'
+    item_id = data.get('id')
+
+    if tipo == 'classe':
+        if operacao == 'excluir':
+            get_object_or_404(ClasseModelo, pk=item_id).delete()
+            return JsonResponse({'status': 'ok'})
+        nome = data.get('nome', '').strip()
+        if not nome:
+            return JsonResponse({'error': 'Nome da classe é obrigatório.'}, status=400)
+        obj = get_object_or_404(ClasseModelo, pk=item_id) if operacao == 'editar' else ClasseModelo(criado_por=request.user)
+        obj.nome = nome
+        obj.dado_vida = (data.get('dado_vida') or 'd8').strip()
+        obj.salvaguardas_padrao = (data.get('salvaguardas_padrao') or '').strip().upper()
+        obj.descricao = data.get('descricao', '').strip()
+        obj.save()
+        return JsonResponse({'status': 'ok', 'id': obj.id})
+
+    elif tipo == 'car_classe_modelo':
+        if operacao == 'excluir':
+            get_object_or_404(CaracteristicaClasseModelo, pk=item_id).delete()
+            return JsonResponse({'status': 'ok'})
+        classe = get_object_or_404(ClasseModelo, pk=data.get('classe_id'))
+        obj = get_object_or_404(CaracteristicaClasseModelo, pk=item_id) if operacao == 'editar' else CaracteristicaClasseModelo(classe=classe)
+        obj.titulo = data.get('titulo', '').strip()
+        obj.nivel_obtido = data.get('nivel_obtido', 'Nível 1').strip()
+        obj.descricao = data.get('descricao', '').strip()
+        obj.save()
+        return JsonResponse({'status': 'ok', 'id': obj.id})
+
+    elif tipo == 'subclasse':
+        if operacao == 'excluir':
+            get_object_or_404(SubclasseModelo, pk=item_id).delete()
+            return JsonResponse({'status': 'ok'})
+        classe = get_object_or_404(ClasseModelo, pk=data.get('classe_id'))
+        nome = data.get('nome', '').strip()
+        if not nome:
+            return JsonResponse({'error': 'Nome da subclasse é obrigatório.'}, status=400)
+        obj = get_object_or_404(SubclasseModelo, pk=item_id) if operacao == 'editar' else SubclasseModelo(criado_por=request.user)
+        obj.classe = classe
+        obj.nome = nome
+        obj.descricao = data.get('descricao', '').strip()
+        obj.save()
+        return JsonResponse({'status': 'ok', 'id': obj.id})
+
+    elif tipo == 'car_subclasse_modelo':
+        if operacao == 'excluir':
+            get_object_or_404(CaracteristicaSubclasseModelo, pk=item_id).delete()
+            return JsonResponse({'status': 'ok'})
+        subclasse = get_object_or_404(SubclasseModelo, pk=data.get('subclasse_id'))
+        obj = get_object_or_404(CaracteristicaSubclasseModelo, pk=item_id) if operacao == 'editar' else CaracteristicaSubclasseModelo(subclasse=subclasse)
+        obj.titulo = data.get('titulo', '').strip()
+        obj.nivel_obtido = data.get('nivel_obtido', 'Nível 3').strip()
+        obj.descricao = data.get('descricao', '').strip()
+        obj.save()
+        return JsonResponse({'status': 'ok', 'id': obj.id})
+
+    elif tipo == 'especie':
+        if operacao == 'excluir':
+            get_object_or_404(EspecieModelo, pk=item_id).delete()
+            return JsonResponse({'status': 'ok'})
+        nome = data.get('nome', '').strip()
+        if not nome:
+            return JsonResponse({'error': 'Nome da espécie é obrigatório.'}, status=400)
+        obj = get_object_or_404(EspecieModelo, pk=item_id) if operacao == 'editar' else EspecieModelo(criado_por=request.user)
+        obj.nome = nome
+        obj.deslocamento_padrao = (data.get('deslocamento_padrao') or '9m').strip()
+        obj.descricao = data.get('descricao', '').strip()
+        obj.save()
+        return JsonResponse({'status': 'ok', 'id': obj.id})
+
+    elif tipo == 'traco_especie_modelo':
+        if operacao == 'excluir':
+            get_object_or_404(TracoEspecieModelo, pk=item_id).delete()
+            return JsonResponse({'status': 'ok'})
+        especie = get_object_or_404(EspecieModelo, pk=data.get('especie_id'))
+        obj = get_object_or_404(TracoEspecieModelo, pk=item_id) if operacao == 'editar' else TracoEspecieModelo(especie=especie)
+        obj.titulo = data.get('titulo', '').strip()
+        obj.descricao = data.get('descricao', '').strip()
+        obj.save()
+        return JsonResponse({'status': 'ok', 'id': obj.id})
+
+    return JsonResponse({'error': 'Tipo inválido'}, status=400)
+
+
+# --- APIs INLINE E MODAIS (CRUD EM TEMPO REAL DA FICHA) ---
+
+@login_required
+@require_POST
+def api_aplicar_catalogo(request, pk):
+    """Aplica automaticamente traços de espécie, classe e subclasse quando o jogador/mestre seleciona na ficha."""
+    personagem = _get_personagem_autorizado(request.user, pk)
+    data = json.loads(request.body)
+    alvo = data.get('alvo')  # 'especie' ou 'classe_subclasse'
+
+    if alvo == 'especie':
+        especie_id = data.get('especie_id')
+        if not especie_id:
+            personagem.especie_modelo = None
+            personagem.caracteristicas_especie.filter(origem_catalogo='ESPECIE').delete()
+            personagem.save()
+            return JsonResponse({'status': 'ok', 'mensagem': 'Vínculo de espécie removido.'})
+        especie = get_object_or_404(EspecieModelo, pk=int(especie_id))
+        aplicar_especie_na_ficha(personagem, especie, substituir_anteriores=True)
+        RegistroLog.objects.create(
+            personagem=personagem,
+            mensagem=f"Espécie '{especie.nome}' aplicada com {especie.tracos.count()} traço(s)."
+        )
+        return JsonResponse({'status': 'ok', 'mensagem': f"Espécie '{especie.nome}' e seus traços aplicados!"})
+
+    elif alvo == 'classe_subclasse':
+        classe_id = data.get('classe_id')
+        subclasse_id = data.get('subclasse_id')
+        classe = get_object_or_404(ClasseModelo, pk=int(classe_id)) if classe_id else None
+        subclasse = get_object_or_404(SubclasseModelo, pk=int(subclasse_id)) if subclasse_id else None
+
+        if subclasse and classe and subclasse.classe_id != classe.id:
+            subclasse = None
+
+        aplicar_classe_e_subclasse_na_ficha(
+            personagem,
+            classe=classe,
+            subclasse=subclasse,
+            substituir_anteriores=True
+        )
+        nome_ap = classe.nome if classe else 'Nenhuma'
+        if subclasse:
+            nome_ap += f" ({subclasse.nome})"
+        RegistroLog.objects.create(
+            personagem=personagem,
+            mensagem=f"Classe/Subclasse '{nome_ap}' e suas características aplicadas na ficha."
+        )
+        return JsonResponse({'status': 'ok', 'mensagem': f"Características de '{nome_ap}' inseridas na ficha!"})
+
+    return JsonResponse({'error': 'Alvo inválido.'}, status=400)
+
 
 @login_required
 @require_POST

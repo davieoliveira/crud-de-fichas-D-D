@@ -1,7 +1,10 @@
 from django import forms
 from django.contrib.auth.forms import UserCreationForm
 from django.contrib.auth.models import User
-from .models import Personagem, Campanha, PerfilUsuario
+from .models import (
+    Personagem, Campanha, PerfilUsuario,
+    EspecieModelo, ClasseModelo, SubclasseModelo
+)
 
 
 class CadastroUsuarioForm(UserCreationForm):
@@ -40,11 +43,36 @@ class CampanhaForm(forms.ModelForm):
 
 
 class PersonagemNovoForm(forms.ModelForm):
+    especie_modelo = forms.ModelChoiceField(
+        queryset=EspecieModelo.objects.all(),
+        required=False,
+        empty_label='-- Selecione uma Espécie do Catálogo (ou preencha livremente abaixo) --',
+        label='Espécie / Raça (Catálogo do Mestre)'
+    )
+    classe_modelo = forms.ModelChoiceField(
+        queryset=ClasseModelo.objects.all(),
+        required=False,
+        empty_label='-- Selecione uma Classe do Catálogo (ou preencha livremente abaixo) --',
+        label='Classe (Catálogo do Mestre)'
+    )
+    subclasse_modelo = forms.ModelChoiceField(
+        queryset=SubclasseModelo.objects.select_related('classe').all(),
+        required=False,
+        empty_label='-- Nenhuma / Selecione a Subclasse --',
+        label='Subclasse (Catálogo do Mestre)'
+    )
+
     class Meta:
         model = Personagem
         fields = [
-            'nome', 'subtitulo', 'raca', 'classe_nivel', 'nivel',
+            'nome', 'subtitulo',
+            'especie_modelo', 'raca',
+            'classe_modelo', 'subclasse_modelo', 'classe_nivel', 'nivel',
             'antecedente', 'alinhamento', 'pv_max', 'ca', 'iniciativa_bonus',
             'deslocamento', 'forca', 'destreza', 'constituicao',
             'inteligencia', 'sabedoria', 'carisma', 'retrato', 'retrato_url'
         ]
+        labels = {
+            'raca': 'Nome da Espécie / Raça na Ficha',
+            'classe_nivel': 'Texto de Classe & Nível na Ficha',
+        }

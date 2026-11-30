@@ -3,25 +3,35 @@
 <head>
   <meta charset="UTF-8">
   <title>Novo Personagem — Crônicas & Dados</title>
-  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <style>
-    body { background:#090b0e; color:#e8e5dc; font-family:Inter,sans-serif; padding:40px; }
-    .card { max-width:620px; margin:auto; background:#151c22; border:1px solid #c6a66b; padding:28px; border-radius:6px; }
+    body { background:#090b0e; color:#e8e5dc; font-family:Inter,sans-serif; padding:40px 24px; margin:0; }
+    .card { max-width:720px; margin:auto; background:#151c22; border:1px solid #c6a66b; padding:28px; border-radius:6px; }
     h2 { font-family:Cinzel,serif; color:#e2c58c; margin-top:0; }
-    input, textarea, select { width:100%; background:#0c1115; border:1px solid #485661; color:#e8e5dc; padding:8px; margin-bottom:14px; border-radius:3px; box-sizing:border-box; }
-    label { display:block; font-size:12px; color:#c6a66b; margin-bottom:4px; }
-    .btn-gold { background:#c6a66b; color:#121518; border:0; padding:10px 18px; font-weight:700; cursor:pointer; border-radius:4px; }
-    .btn-cancel { color:#9ba6ad; margin-left:14px; text-decoration:none; }
+    input, textarea, select { width:100%; background:#0c1115; border:1px solid #485661; color:#e8e5dc; padding:9px 10px; margin-bottom:14px; border-radius:4px; box-sizing:border-box; font-family:inherit; font-size:13px; }
+    label { display:block; font-size:12px; color:#c6a66b; margin-bottom:5px; font-weight:600; }
+    .btn-gold { background:#c6a66b; color:#121518; border:0; padding:11px 20px; font-weight:700; cursor:pointer; border-radius:4px; font-size:13px; text-transform:uppercase; }
+    .btn-cancel { color:#9ba6ad; margin-left:14px; text-decoration:none; font-size:13px; }
+    .grid-2 { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+    .grid-3 { display:grid; grid-template-columns:repeat(3, 1fr); gap:12px; }
+    .catalog-box { background:#0c1115; border:1px solid rgba(198,166,107,.45); border-radius:6px; padding:16px; margin-bottom:18px; }
+    .catalog-title { font-family:Cinzel,serif; color:#e2c58c; font-size:14px; margin:0 0 12px; text-transform:uppercase; letter-spacing:.05em; }
+    .preview-traits { background:#11171d; border-left:3px solid #c6a66b; padding:10px 12px; border-radius:3px; font-size:12px; color:#9ba6ad; margin-top:-4px; margin-bottom:12px; display:none; }
+    .preview-traits strong { color:#e2c58c; display:block; margin-bottom:4px; }
+    .preview-traits ul { margin:4px 0 0; padding-left:18px; }
+    .preview-traits li { margin-bottom:3px; }
+    @media (max-width: 680px) { .grid-2, .grid-3 { grid-template-columns:1fr; } }
   </style>
 </head>
 <body>
   <div class="card">
     <h2>Criar Novo Personagem</h2>
-    <p style="font-size:13px; color:#9ba6ad; margin-top:-6px;">
+    <p style="font-size:13px; color:#9ba6ad; margin-top:-6px; margin-bottom:20px;">
       Proprietário da ficha: <strong style="color:#e2c58c;">{{ request.user.first_name|default:request.user.username }}</strong>
     </p>
     <form method="post" enctype="multipart/form-data">
       {% csrf_token %}
+
       {% if is_mestre and campanhas_mestre %}
         <label for="id_campanha">Vincular à Campanha (opcional)</label>
         <select name="campanha" id="id_campanha">
@@ -31,10 +41,250 @@
           {% endfor %}
         </select>
       {% endif %}
-      {{ form.as_p }}
-      <button type="submit" class="btn-gold">Criar e Abrir Ficha</button>
-      <a href="{% url 'lista_personagens' %}" class="btn-cancel">Cancelar</a>
+
+      <div class="grid-2">
+        <div>
+          <label for="id_nome">Nome do Personagem *</label>
+          {{ form.nome }}
+        </div>
+        <div>
+          <label for="id_subtitulo">Subtítulo / Epíteto</label>
+          {{ form.subtitulo }}
+        </div>
+      </div>
+
+      <!-- SELEÇÃO DE ESPÉCIE, CLASSE E SUBCLASSE DO CATÁLOGO -->
+      <div class="catalog-box">
+        <div class="catalog-title">📜 Origem & Classe (Preenchimento Automático de Traços)</div>
+
+        <label for="id_especie_modelo">Espécie (Catálogo do Mestre)</label>
+        <select name="especie_modelo" id="id_especie_modelo" onchange="atualizarEspecie()">
+          <option value="">-- Selecione uma Espécie (ou digite abaixo) --</option>
+          {% for esp in especies_catalogo %}
+            <option value="{{ esp.pk }}">{{ esp.nome }} (Desl. {{ esp.deslocamento_padrao }})</option>
+          {% endfor %}
+        </select>
+        <div id="preview-especie" class="preview-traits"></div>
+
+        <div class="grid-2">
+          <div>
+            <label for="id_classe_modelo">Classe (Catálogo do Mestre)</label>
+            <select name="classe_modelo" id="id_classe_modelo" onchange="atualizarClasse()">
+              <option value="">-- Selecione uma Classe --</option>
+              {% for cl in classes_catalogo %}
+                <option value="{{ cl.pk }}">{{ cl.nome }} ({{ cl.dado_vida }})</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div>
+            <label for="id_subclasse_modelo">Subclasse (Opcional)</label>
+            <select name="subclasse_modelo" id="id_subclasse_modelo" onchange="atualizarSubclasse()">
+              <option value="">-- Nenhuma / Selecione a Subclasse --</option>
+            </select>
+          </div>
+        </div>
+        <div id="preview-classe" class="preview-traits"></div>
+        <div id="preview-subclasse" class="preview-traits"></div>
+
+        <div class="grid-3">
+          <div>
+            <label for="id_raca">Espécie / Raça na Ficha</label>
+            {{ form.raca }}
+          </div>
+          <div>
+            <label for="id_classe_nivel">Texto Classe & Nível</label>
+            {{ form.classe_nivel }}
+          </div>
+          <div>
+            <label for="id_nivel">Nível</label>
+            {{ form.nivel }}
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div>
+          <label for="id_antecedente">Antecedente</label>
+          {{ form.antecedente }}
+        </div>
+        <div>
+          <label for="id_alinhamento">Alinhamento</label>
+          {{ form.alinhamento }}
+        </div>
+      </div>
+
+      <div class="grid-3">
+        <div>
+          <label for="id_pv_max">PV Máximo</label>
+          {{ form.pv_max }}
+        </div>
+        <div>
+          <label for="id_ca">Classe de Armadura (CA)</label>
+          {{ form.ca }}
+        </div>
+        <div>
+          <label for="id_deslocamento">Deslocamento</label>
+          {{ form.deslocamento }}
+        </div>
+      </div>
+
+      <div class="grid-3">
+        <div><label for="id_forca">Força</label>{{ form.forca }}</div>
+        <div><label for="id_destreza">Destreza</label>{{ form.destreza }}</div>
+        <div><label for="id_constituicao">Constituição</label>{{ form.constituicao }}</div>
+        <div><label for="id_inteligencia">Inteligência</label>{{ form.inteligencia }}</div>
+        <div><label for="id_sabedoria">Sabedoria</label>{{ form.sabedoria }}</div>
+        <div><label for="id_carisma">Carisma</label>{{ form.carisma }}</div>
+      </div>
+
+      <div class="grid-2">
+        <div>
+          <label for="id_iniciativa_bonus">Bônus de Iniciativa</label>
+          {{ form.iniciativa_bonus }}
+        </div>
+        <div>
+          <label for="id_retrato_url">URL do Retrato (Opcional)</label>
+          {{ form.retrato_url }}
+        </div>
+      </div>
+
+      <label for="id_retrato">Upload de Retrato (Opcional)</label>
+      {{ form.retrato }}
+
+      <div style="margin-top:8px;">
+        <button type="submit" class="btn-gold">Criar e Abrir Ficha</button>
+        <a href="{% url 'lista_personagens' %}" class="btn-cancel">Cancelar</a>
+      </div>
     </form>
   </div>
+
+<script>
+const CATALOGO_ESPECIES = {
+  {% for esp in especies_catalogo %}
+    "{{ esp.pk }}": {
+      nome: "{{ esp.nome|escapejs }}",
+      deslocamento: "{{ esp.deslocamento_padrao|escapejs }}",
+      tracos: [
+        {% for tr in esp.tracos.all %}
+          {titulo: "{{ tr.titulo|escapejs }}", descricao: "{{ tr.descricao|escapejs }}"},
+        {% endfor %}
+      ]
+    },
+  {% endfor %}
+};
+
+const CATALOGO_CLASSES = {
+  {% for cl in classes_catalogo %}
+    "{{ cl.pk }}": {
+      nome: "{{ cl.nome|escapejs }}",
+      dado_vida: "{{ cl.dado_vida|escapejs }}",
+      caracteristicas: [
+        {% for car in cl.caracteristicas.all %}
+          {titulo: "{{ car.titulo|escapejs }}", nivel: "{{ car.nivel_obtido|escapejs }}", descricao: "{{ car.descricao|escapejs }}"},
+        {% endfor %}
+      ],
+      subclasses: {
+        {% for sub in cl.subclasses.all %}
+          "{{ sub.pk }}": {
+            nome: "{{ sub.nome|escapejs }}",
+            caracteristicas: [
+              {% for scar in sub.caracteristicas.all %}
+                {titulo: "{{ scar.titulo|escapejs }}", nivel: "{{ scar.nivel_obtido|escapejs }}", descricao: "{{ scar.descricao|escapejs }}"},
+              {% endfor %}
+            ]
+          },
+        {% endfor %}
+      }
+    },
+  {% endfor %}
+};
+
+function atualizarEspecie() {
+  const id = document.getElementById('id_especie_modelo').value;
+  const box = document.getElementById('preview-especie');
+  const esp = CATALOGO_ESPECIES[id];
+  if (!esp) {
+    box.style.display = 'none';
+    return;
+  }
+  document.getElementById('id_raca').value = esp.nome;
+  if (esp.deslocamento) document.getElementById('id_deslocamento').value = esp.deslocamento;
+
+  if (esp.tracos.length) {
+    box.innerHTML = `<strong>Traços que serão inseridos automaticamente na ficha:</strong><ul>` +
+      esp.tracos.map(t => `<li><b>${t.titulo}:</b> ${t.descricao}</li>`).join('') + `</ul>`;
+  } else {
+    box.innerHTML = `<strong>Espécie selecionada: ${esp.nome}</strong> (Nenhum traço extra cadastrado).`;
+  }
+  box.style.display = 'block';
+}
+
+function atualizarClasse() {
+  const clId = document.getElementById('id_classe_modelo').value;
+  const subSel = document.getElementById('id_subclasse_modelo');
+  const boxCl = document.getElementById('preview-classe');
+  const boxSub = document.getElementById('preview-subclasse');
+  boxSub.style.display = 'none';
+
+  subSel.innerHTML = '<option value="">-- Nenhuma / Selecione a Subclasse --</option>';
+  const cl = CATALOGO_CLASSES[clId];
+  if (!cl) {
+    boxCl.style.display = 'none';
+    return;
+  }
+
+  for (const [sid, sub] of Object.entries(cl.subclasses)) {
+    const opt = document.createElement('option');
+    opt.value = sid;
+    opt.textContent = sub.nome;
+    subSel.appendChild(opt);
+  }
+
+  atualizarTextoClasseNivel();
+
+  if (cl.caracteristicas.length) {
+    boxCl.innerHTML = `<strong>Características de Classe (${cl.nome}) inseridas automaticamente:</strong><ul>` +
+      cl.caracteristicas.map(c => `<li><b>${c.titulo}</b> (${c.nivel}): ${c.descricao}</li>`).join('') + `</ul>`;
+  } else {
+    boxCl.innerHTML = `<strong>Classe selecionada: ${cl.nome}</strong>.`;
+  }
+  boxCl.style.display = 'block';
+}
+
+function atualizarSubclasse() {
+  const clId = document.getElementById('id_classe_modelo').value;
+  const subId = document.getElementById('id_subclasse_modelo').value;
+  const boxSub = document.getElementById('preview-subclasse');
+  atualizarTextoClasseNivel();
+
+  const cl = CATALOGO_CLASSES[clId];
+  const sub = cl && cl.subclasses ? cl.subclasses[subId] : null;
+  if (!sub) {
+    boxSub.style.display = 'none';
+    return;
+  }
+  if (sub.caracteristicas.length) {
+    boxSub.innerHTML = `<strong>Características de Subclasse (${sub.nome}) inseridas automaticamente:</strong><ul>` +
+      sub.caracteristicas.map(c => `<li><b>${c.titulo}</b> (${c.nivel}): ${c.descricao}</li>`).join('') + `</ul>`;
+  } else {
+    boxSub.innerHTML = `<strong>Subclasse selecionada: ${sub.nome}</strong>.`;
+  }
+  boxSub.style.display = 'block';
+}
+
+function atualizarTextoClasseNivel() {
+  const clId = document.getElementById('id_classe_modelo').value;
+  const subId = document.getElementById('id_subclasse_modelo').value;
+  const nivel = document.getElementById('id_nivel').value || 1;
+  const cl = CATALOGO_CLASSES[clId];
+  if (!cl) return;
+  const sub = cl.subclasses ? cl.subclasses[subId] : null;
+  document.getElementById('id_classe_nivel').value = sub
+    ? `${cl.nome} (${sub.nome}) ${nivel}`
+    : `${cl.nome} ${nivel}`;
+}
+
+document.getElementById('id_nivel').addEventListener('input', atualizarTextoClasseNivel);
+</script>
 </body>
 </html>

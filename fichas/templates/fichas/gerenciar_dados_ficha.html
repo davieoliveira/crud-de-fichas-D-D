@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <title>Gerenciar Dados de Ficha — Crônicas & Dados</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg:#090b0e; --panel:#151c22; --panel2:#0c1115;
+      --gold:#c6a66b; --gold2:#e2c58c; --text:#e8e5dc;
+      --muted:#9ba6ad; --border:rgba(198,166,107,.28);
+      --danger:#a94c4c; --success:#489e6b;
+    }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--bg); color:var(--text); font-family:Inter,sans-serif; padding:32px; }
+    .container { max-width:1260px; margin:auto; }
+
+    .nav-bar { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; border-bottom:1px solid var(--border); padding-bottom:16px; margin-bottom:24px; }
+    h1 { font-family:Cinzel,serif; color:var(--gold2); margin:0; font-size:24px; letter-spacing:.08em; }
+    .nav-links { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+    .btn-gold { background:var(--gold); color:#121518; padding:9px 16px; text-decoration:none; font-weight:700; border-radius:4px; font-size:12px; text-transform:uppercase; border:0; cursor:pointer; }
+    .btn-outline { border:1px solid #c6a66b66; color:var(--text); padding:8px 14px; text-decoration:none; border-radius:4px; font-size:12px; background:transparent; cursor:pointer; }
+    .badge-role { background:rgba(198,166,107,.2); border:1px solid var(--gold); color:var(--gold2); padding:4px 10px; border-radius:20px; font-size:11px; font-weight:700; }
+
+    .tabs { display:flex; gap:10px; margin-bottom:22px; border-bottom:1px solid var(--border); padding-bottom:12px; flex-wrap:wrap; }
+    .tab-btn { background:var(--panel); border:1px solid var(--border); color:var(--muted); padding:9px 18px; border-radius:4px; font-family:Cinzel,serif; font-size:13px; font-weight:700; cursor:pointer; letter-spacing:.05em; }
+    .tab-btn.active { background:var(--gold); color:#121518; border-color:var(--gold); }
+    .tab-section { display:none; }
+    .tab-section.active { display:block; }
+
+    .section-header { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:18px; }
+    .section-header h2 { font-family:Cinzel,serif; color:var(--gold2); margin:0; font-size:18px; }
+
+    .grid-cards { display:grid; grid-template-columns:repeat(auto-fill, minmax(380px, 1fr)); gap:20px; }
+    .card { background:var(--panel); border:1px solid var(--border); border-radius:6px; padding:20px; display:flex; flex-direction:column; gap:14px; }
+    .card-top { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; border-bottom:1px solid rgba(255,255,255,.06); padding-bottom:12px; }
+    .card-top h3 { font-family:Cinzel,serif; color:var(--gold2); margin:0 0 4px; font-size:19px; }
+    .pill-meta { display:inline-block; background:rgba(198,166,107,.16); border:1px solid var(--border); color:var(--gold2); font-size:11px; padding:2px 8px; border-radius:3px; margin-right:6px; }
+    .desc { color:var(--muted); font-size:13px; line-height:1.5; margin:0; }
+
+    .sub-block { background:var(--panel2); border:1px solid var(--border); border-radius:4px; padding:12px; }
+    .sub-block-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; }
+    .sub-block-head strong { font-size:11px; text-transform:uppercase; color:var(--gold); letter-spacing:.06em; }
+
+    .panel-action-btn { background:rgba(198,166,107,.18); border:1px solid var(--gold); color:var(--gold2); padding:4px 10px; border-radius:3px; font-size:11px; cursor:pointer; font-weight:600; }
+    .panel-action-btn:hover { background:var(--gold); color:#121518; }
+    .mini { background:var(--panel); border:1px solid var(--border); color:var(--text); padding:3px 8px; border-radius:3px; cursor:pointer; font-size:11px; text-decoration:none; }
+    .mini:hover { border-color:var(--gold); }
+    .mini.danger { border-color:var(--danger); color:#ebb6b6; }
+
+    .trait-item { padding:8px 0; border-bottom:1px solid rgba(255,255,255,.05); }
+    .trait-item:last-child { border-bottom:0; padding-bottom:0; }
+    .trait-row { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+    .trait-item p { margin:4px 0 0; font-size:12px; color:var(--muted); line-height:1.45; }
+
+    .subclass-box { background:#11171d; border:1px solid rgba(198,166,107,.35); border-radius:4px; padding:10px; margin-top:8px; }
+    .subclass-header { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+
+    /* Modal idêntico ao da ficha */
+    .modal-backdrop { position:fixed; inset:0; background:rgba(0,0,0,.78); display:none; align-items:center; justify-content:center; z-index:999; padding:16px; }
+    .modal-backdrop.open { display:flex; }
+    .modal-box { background:var(--panel); border:1px solid var(--gold); border-radius:6px; width:100%; max-width:500px; padding:24px; box-shadow:0 20px 50px rgba(0,0,0,.7); max-height:90vh; overflow-y:auto; }
+    .modal-head { display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--border); padding-bottom:10px; margin-bottom:16px; }
+    .modal-head h3 { font-family:Cinzel,serif; margin:0; color:var(--gold2); font-size:16px; }
+    .field-group { margin-bottom:12px; }
+    .field-group label { display:block; font-size:11px; text-transform:uppercase; color:var(--gold); margin-bottom:4px; }
+    .field-group input, .field-group textarea, .field-group select {
+      width:100%; background:var(--panel2); border:1px solid #485661; color:var(--text); padding:8px 10px; border-radius:4px; font-family:inherit; font-size:13px;
+    }
+    .modal-footer { display:flex; justify-content:flex-end; gap:10px; margin-top:16px; }
+    .toast { position:fixed; bottom:20px; right:20px; background:var(--success); color:#fff; padding:10px 18px; border-radius:4px; font-size:13px; font-weight:600; display:none; z-index:1000; }
+    @media (max-width: 768px) { .grid-cards { grid-template-columns:1fr; } }
+  </style>
+</head>
+<body>
+<div class="container">
+  <div class="nav-bar">
+    <div>
+      <h1>Crônicas & Dados · Gerenciar Dados de Ficha</h1>
+      <small style="color:var(--muted);">Cadastre Classes, Subclasses e Espécies com seus traços automáticos para os jogadores</small>
+    </div>
+    <div class="nav-links">
+      <span class="badge-role">Mestre: {{ request.user.first_name|default:request.user.username }}</span>
+      <a href="{% url 'lista_campanhas' %}" class="btn-outline">⚔ Campanhas</a>
+      <a href="{% url 'lista_personagens' %}" class="btn-outline">Todas as Fichas</a>
+      <form method="post" action="{% url 'logout' %}" style="margin:0;">
+        {% csrf_token %}
+        <button type="submit" class="btn-outline">Sair</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ABAS DE NAVEGAÇÃO -->
+  <div class="tabs">
+    <button type="button" class="tab-btn active" id="tab-btn-classes" onclick="trocarAba('classes')">⚔ Classes & Subclasses ({{ classes.count }})</button>
+    <button type="button" class="tab-btn" id="tab-btn-especies" onclick="trocarAba('especies')">🧬 Espécies & Traços ({{ especies.count }})</button>
+  </div>
+
+  <!-- ABA 1: CLASSES E SUBCLASSES -->
+  <section class="tab-section active" id="sec-classes">
+    <div class="section-header">
+      <h2>Classes & Subclasses Disponíveis</h2>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button type="button" class="btn-gold" onclick="abrirModalCatalogo('classe', 'criar')">+ Nova Classe</button>
+        {% if classes %}
+          <button type="button" class="btn-outline" onclick="abrirModalCatalogo('subclasse', 'criar')">+ Nova Subclasse</button>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="grid-cards">
+      {% for cl in classes %}
+      <div class="card">
+        <div class="card-top">
+          <div>
+            <h3>{{ cl.nome }}</h3>
+            <div>
+              <span class="pill-meta">Dado de Vida: {{ cl.dado_vida }}</span>
+              {% if cl.salvaguardas_padrao %}<span class="pill-meta">Salvaguardas: {{ cl.salvaguardas_padrao }}</span>{% endif %}
+            </div>
+          </div>
+          <div style="display:flex; gap:4px;">
+            <button type="button" class="mini" onclick="abrirModalCatalogo('classe', 'editar', {{ cl.id }}, {nome:'{{ cl.nome|escapejs }}', dado_vida:'{{ cl.dado_vida|escapejs }}', salvaguardas_padrao:'{{ cl.salvaguardas_padrao|escapejs }}', descricao:'{{ cl.descricao|escapejs }}'})">✎</button>
+            <button type="button" class="mini danger" onclick="excluirCatalogo('classe', {{ cl.id }})">✕</button>
+          </div>
+        </div>
+
+        {% if cl.descricao %}<p class="desc">{{ cl.descricao }}</p>{% endif %}
+
+        <!-- Características Base da Classe -->
+        <div class="sub-block">
+          <div class="sub-block-head">
+            <strong>Características de Classe ({{ cl.caracteristicas.count }})</strong>
+            <button type="button" class="panel-action-btn" onclick="abrirModalCatalogo('car_classe_modelo', 'criar', null, {classe_id:{{ cl.id }}})">+ Característica</button>
+          </div>
+          {% for car in cl.caracteristicas.all %}
+            <div class="trait-item">
+              <div class="trait-row">
+                <div><strong style="font-size:13px;">{{ car.titulo }}</strong> <span class="pill-meta">{{ car.nivel_obtido }}</span></div>
+                <div style="display:flex; gap:4px;">
+                  <button type="button" class="mini" onclick="abrirModalCatalogo('car_classe_modelo', 'editar', {{ car.id }}, {classe_id:{{ cl.id }}, titulo:'{{ car.titulo|escapejs }}', nivel_obtido:'{{ car.nivel_obtido|escapejs }}', descricao:'{{ car.descricao|escapejs }}'})">✎</button>
+                  <button type="button" class="mini danger" onclick="excluirCatalogo('car_classe_modelo', {{ car.id }})">✕</button>
+                </div>
+              </div>
+              <p>{{ car.descricao }}</p>
+            </div>
+          {% empty %}
+            <p style="font-size:12px; color:var(--muted); margin:0;">Nenhuma característica cadastrada para esta classe.</p>
+          {% endfor %}
+        </div>
+
+        <!-- Subclasses vinculadas -->
+        <div class="sub-block">
+          <div class="sub-block-head">
+            <strong>Subclasses ({{ cl.subclasses.count }})</strong>
+            <button type="button" class="panel-action-btn" onclick="abrirModalCatalogo('subclasse', 'criar', null, {classe_id:{{ cl.id }}})">+ Subclasse</button>
+          </div>
+          {% for sub in cl.subclasses.all %}
+            <div class="subclass-box">
+              <div class="subclass-header">
+                <strong style="color:var(--gold2); font-size:13px;">{{ sub.nome }}</strong>
+                <div style="display:flex; gap:4px;">
+                  <button type="button" class="panel-action-btn" onclick="abrirModalCatalogo('car_subclasse_modelo', 'criar', null, {subclasse_id:{{ sub.id }}})">+ Traço</button>
+                  <button type="button" class="mini" onclick="abrirModalCatalogo('subclasse', 'editar', {{ sub.id }}, {classe_id:{{ cl.id }}, nome:'{{ sub.nome|escapejs }}', descricao:'{{ sub.descricao|escapejs }}'})">✎</button>
+                  <button type="button" class="mini danger" onclick="excluirCatalogo('subclasse', {{ sub.id }})">✕</button>
+                </div>
+              </div>
+              {% if sub.descricao %}<p style="font-size:12px; color:var(--muted); margin:4px 0 6px;">{{ sub.descricao }}</p>{% endif %}
+
+              {% for scar in sub.caracteristicas.all %}
+                <div class="trait-item">
+                  <div class="trait-row">
+                    <div><span style="font-size:12px; font-weight:600;">{{ scar.titulo }}</span> <span class="pill-meta">{{ scar.nivel_obtido }}</span></div>
+                    <div style="display:flex; gap:4px;">
+                      <button type="button" class="mini" onclick="abrirModalCatalogo('car_subclasse_modelo', 'editar', {{ scar.id }}, {subclasse_id:{{ sub.id }}, titulo:'{{ scar.titulo|escapejs }}', nivel_obtido:'{{ scar.nivel_obtido|escapejs }}', descricao:'{{ scar.descricao|escapejs }}'})">✎</button>
+                      <button type="button" class="mini danger" onclick="excluirCatalogo('car_subclasse_modelo', {{ scar.id }})">✕</button>
+                    </div>
+                  </div>
+                  <p>{{ scar.descricao }}</p>
+                </div>
+              {% endfor %}
+            </div>
+          {% empty %}
+            <p style="font-size:12px; color:var(--muted); margin:0;">Nenhuma subclasse cadastrada.</p>
+          {% endfor %}
+        </div>
+      </div>
+      {% empty %}
+      <p style="color:var(--muted);">Nenhuma classe cadastrada ainda. Clique em <strong>+ Nova Classe</strong> para começar.</p>
+      {% endfor %}
+    </div>
+  </section>
+
+  <!-- ABA 2: ESPÉCIES -->
+  <section class="tab-section" id="sec-especies">
+    <div class="section-header">
+      <h2>Espécies & Traços Raciais</h2>
+      <button type="button" class="btn-gold" onclick="abrirModalCatalogo('especie', 'criar')">+ Nova Espécie</button>
+    </div>
+
+    <div class="grid-cards">
+      {% for esp in especies %}
+      <div class="card">
+        <div class="card-top">
+          <div>
+            <h3>{{ esp.nome }}</h3>
+            <span class="pill-meta">Deslocamento: {{ esp.deslocamento_padrao }}</span>
+          </div>
+          <div style="display:flex; gap:4px;">
+            <button type="button" class="mini" onclick="abrirModalCatalogo('especie', 'editar', {{ esp.id }}, {nome:'{{ esp.nome|escapejs }}', deslocamento_padrao:'{{ esp.deslocamento_padrao|escapejs }}', descricao:'{{ esp.descricao|escapejs }}'})">✎</button>
+            <button type="button" class="mini danger" onclick="excluirCatalogo('especie', {{ esp.id }})">✕</button>
+          </div>
+        </div>
+
+        {% if esp.descricao %}<p class="desc">{{ esp.descricao }}</p>{% endif %}
+
+        <div class="sub-block">
+          <div class="sub-block-head">
+            <strong>Traços & Vantagens da Espécie ({{ esp.tracos.count }})</strong>
+            <button type="button" class="panel-action-btn" onclick="abrirModalCatalogo('traco_especie_modelo', 'criar', null, {especie_id:{{ esp.id }}})">+ Traço</button>
+          </div>
+          {% for tr in esp.tracos.all %}
+            <div class="trait-item">
+              <div class="trait-row">
+                <strong style="font-size:13px;">{{ tr.titulo }}</strong>
+                <div style="display:flex; gap:4px;">
+                  <button type="button" class="mini" onclick="abrirModalCatalogo('traco_especie_modelo', 'editar', {{ tr.id }}, {especie_id:{{ esp.id }}, titulo:'{{ tr.titulo|escapejs }}', descricao:'{{ tr.descricao|escapejs }}'})">✎</button>
+                  <button type="button" class="mini danger" onclick="excluirCatalogo('traco_especie_modelo', {{ tr.id }})">✕</button>
+                </div>
+              </div>
+              <p>{{ tr.descricao }}</p>
+            </div>
+          {% empty %}
+            <p style="font-size:12px; color:var(--muted); margin:0;">Nenhum traço/vantagem cadastrado para esta espécie.</p>
+          {% endfor %}
+        </div>
+      </div>
+      {% empty %}
+      <p style="color:var(--muted);">Nenhuma espécie cadastrada ainda. Clique em <strong>+ Nova Espécie</strong> para começar.</p>
+      {% endfor %}
+    </div>
+  </section>
+</div>
+
+<!-- MODAL GENÉRICO DE CRUD (MESMO ESTILO DA FICHA) -->
+<div class="modal-backdrop" id="crud-modal">
+  <div class="modal-box">
+    <div class="modal-head">
+      <h3 id="modal-titulo">Gerenciar Item</h3>
+      <button type="button" class="mini" onclick="fecharModal()">✕</button>
+    </div>
+    <form id="crud-form" onsubmit="submeterModal(event)">
+      <div id="modal-campos"></div>
+      <div class="modal-footer">
+        <button type="button" class="mini" onclick="fecharModal()">Cancelar</button>
+        <button type="submit" class="panel-action-btn">Salvar</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+function getCookie(name) {
+  let v = document.cookie.match('(^|;) ?' + name + '=([^;]*)(;|$)');
+  return v ? v[2] : null;
+}
+const CSRF = getCookie('csrftoken');
+
+function showToast(msg, isError=false) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.style.background = isError ? 'var(--danger)' : 'var(--success)';
+  t.style.display = 'block';
+  setTimeout(() => t.style.display = 'none', 2600);
+}
+
+function trocarAba(aba) {
+  localStorage.setItem('aba_catalogo_mestre', aba);
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.tab-section').forEach(s => s.classList.remove('active'));
+  document.getElementById('tab-btn-' + aba).classList.add('active');
+  document.getElementById('sec-' + aba).classList.add('active');
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  const salva = localStorage.getItem('aba_catalogo_mestre');
+  if (salva && document.getElementById('sec-' + salva)) trocarAba(salva);
+});
+
+const CLASSES_OPTIONS = [
+  {% for cl in classes %}
+    {value: "{{ cl.id }}", label: "{{ cl.nome|escapejs }}"},
+  {% endfor %}
+];
+
+const TITULOS_TIPO = {
+  classe: 'Classe',
+  car_classe_modelo: 'Característica de Classe',
+  subclasse: 'Subclasse',
+  car_subclasse_modelo: 'Característica de Subclasse',
+  especie: 'Espécie',
+  traco_especie_modelo: 'Traço / Vantagem de Espécie',
+};
+
+const SCHEMAS_CATALOGO = {
+  classe: [
+    {name:'nome', label:'Nome da Classe', type:'text', def:'', required:true},
+    {name:'dado_vida', label:'Dado de Vida (ex: d6, d8, d10, d12)', type:'text', def:'d8'},
+    {name:'salvaguardas_padrao', label:'Salvaguardas Proficientes (ex: INT, SAB)', type:'text', def:''},
+    {name:'descricao', label:'Descrição Geral', type:'textarea', def:''},
+  ],
+  car_classe_modelo: [
+    {name:'classe_id', type:'hidden', def:''},
+    {name:'titulo', label:'Título da Característica', type:'text', def:'', required:true},
+    {name:'nivel_obtido', label:'Nível / Origem', type:'text', def:'Nível 1'},
+    {name:'descricao', label:'Descrição da Vantagem / Habilidade', type:'textarea', def:'', required:true},
+  ],
+  subclasse: [
+    {name:'classe_id', label:'Classe Base', type:'select', options: CLASSES_OPTIONS, def:''},
+    {name:'nome', label:'Nome da Subclasse', type:'text', def:'', required:true},
+    {name:'descricao', label:'Descrição Geral', type:'textarea', def:''},
+  ],
+  car_subclasse_modelo: [
+    {name:'subclasse_id', type:'hidden', def:''},
+    {name:'titulo', label:'Título da Característica', type:'text', def:'', required:true},
+    {name:'nivel_obtido', label:'Nível / Origem', type:'text', def:'Nível 3'},
+    {name:'descricao', label:'Descrição da Vantagem / Habilidade', type:'textarea', def:'', required:true},
+  ],
+  especie: [
+    {name:'nome', label:'Nome da Espécie (ex: Humano, Elfo, Anão)', type:'text', def:'', required:true},
+    {name:'deslocamento_padrao', label:'Deslocamento Padrão', type:'text', def:'9m'},
+    {name:'descricao', label:'Descrição Geral da Espécie', type:'textarea', def:''},
+  ],
+  traco_especie_modelo: [
+    {name:'especie_id', type:'hidden', def:''},
+    {name:'titulo', label:'Título do Traço / Vantagem', type:'text', def:'', required:true},
+    {name:'descricao', label:'Descrição Detalhada', type:'textarea', def:'', required:true},
+  ],
+};
+
+let modalState = { tipo: null, operacao: 'criar', id: null };
+
+function abrirModalCatalogo(tipo, operacao, id=null, valores={}) {
+  modalState = { tipo, operacao, id };
+  document.getElementById('modal-titulo').textContent =
+    (operacao === 'editar' ? 'Editar ' : 'Adicionar ') + (TITULOS_TIPO[tipo] || tipo);
+
+  const container = document.getElementById('modal-campos');
+  container.innerHTML = '';
+
+  (SCHEMAS_CATALOGO[tipo] || []).forEach(f => {
+    const val = valores[f.name] !== undefined ? valores[f.name] : f.def;
+    if (f.type === 'hidden') {
+      const inp = document.createElement('input');
+      inp.type = 'hidden';
+      inp.name = f.name;
+      inp.value = val;
+      container.appendChild(inp);
+      return;
+    }
+    const div = document.createElement('div');
+    div.className = 'field-group';
+    const req = f.required ? 'required' : '';
+    if (f.type === 'textarea') {
+      div.innerHTML = `<label>${f.label}</label><textarea name="${f.name}" rows="3" ${req}>${val}</textarea>`;
+    } else if (f.type === 'select') {
+      const opts = (f.options || []).map(o =>
+        `<option value="${o.value}" ${String(o.value) === String(val) ? 'selected' : ''}>${o.label}</option>`
+      ).join('');
+      div.innerHTML = `<label>${f.label}</label><select name="${f.name}" ${req}>${opts}</select>`;
+    } else {
+      div.innerHTML = `<label>${f.label}</label><input type="${f.type}" name="${f.name}" value="${String(val).replace(/"/g, '&quot;')}" ${req}>`;
+    }
+    container.appendChild(div);
+  });
+
+  document.getElementById('crud-modal').classList.add('open');
+}
+
+function fecharModal() {
+  document.getElementById('crud-modal').classList.remove('open');
+}
+
+async function submeterModal(e) {
+  e.preventDefault();
+  const fd = new FormData(e.target);
+  const payload = { operacao: modalState.operacao, id: modalState.id };
+  for (const [k, v] of fd.entries()) payload[k] = v;
+
+  const res = await fetch(`/api/catalogo/crud/${modalState.tipo}/`, {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json', 'X-CSRFToken': CSRF},
+    body: JSON.stringify(payload)
+  });
+  if (res.ok) {
+    fecharModal();
+    showToast('Dados salvos com sucesso!');
+    setTimeout(() => location.reload(), 350);
+  } else {
+    const err = await res.json().catch(() => ({}));
+    showToast(err.error || 'Erro ao salvar.', true);
+  }
+}
+
+async function excluirCatalogo(tipo, id) {
+  if (!confirm('Deseja realmente excluir este item do catálogo?')) return;
+  const res = await fetch(`/api/catalogo/crud/${tipo}/`, {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json', 'X-CSRFToken': CSRF},
+    body: JSON.stringify({ operacao: 'excluir', id })
+  });
+  if (res.ok) {
+    showToast('Item removido.');
+    setTimeout(() => location.reload(), 300);
+  }
+}
+</script>
+</body>
+</html>

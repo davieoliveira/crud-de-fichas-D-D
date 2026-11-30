@@ -34,6 +34,7 @@
       </div>
       <div class="nav-links">
         <span class="badge-role">Mestre: {{ request.user.first_name|default:request.user.username }}</span>
+        <a href="{% url 'gerenciar_dados_ficha' %}" class="btn-outline">📜 Gerenciar Dados de Ficha</a>
         <a href="{% url 'lista_personagens' %}" class="btn-outline">Todas as Fichas</a>
         <a href="{% url 'criar_campanha' %}" class="btn-gold">+ Nova Campanha</a>
         <form method="post" action="{% url 'logout' %}" style="margin:0;">

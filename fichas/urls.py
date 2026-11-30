@@ -24,8 +24,13 @@ urlpatterns = [
     path('campanhas/<int:pk>/vincular/', views.campanha_vincular_ficha, name='campanha_vincular_ficha'),
     path('campanhas/<int:pk>/desvincular/<int:personagem_pk>/', views.campanha_desvincular_ficha, name='campanha_desvincular_ficha'),
 
-    # APIs de edição inline & modais
+    # Gerenciar Dados de Ficha — Catálogo do Mestre (Classes, Subclasses, Espécies)
+    path('gerenciar-dados/', views.gerenciar_dados_ficha, name='gerenciar_dados_ficha'),
+    path('api/catalogo/crud/<str:tipo>/', views.api_catalogo_crud, name='api_catalogo_crud'),
+
+    # APIs de edição inline, aplicação automática & modais da ficha
     path('api/personagem/<int:pk>/salvar-geral/', views.api_salvar_geral, name='api_salvar_geral'),
+    path('api/personagem/<int:pk>/aplicar-catalogo/', views.api_aplicar_catalogo, name='api_aplicar_catalogo'),
     path('api/personagem/<int:pk>/foto/', views.api_foto_personagem, name='api_foto_personagem'),
     path('api/personagem/<int:pk>/pv/', views.api_atualizar_pv, name='api_atualizar_pv'),
     path('api/personagem/<int:pk>/salvaguarda/', views.api_toggle_salvaguarda, name='api_toggle_salvaguarda'),

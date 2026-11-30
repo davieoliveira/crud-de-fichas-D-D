@@ -74,6 +74,121 @@ class Campanha(models.Model):
         return f"{self.nome} (Mestre: {self.mestre.username})"
 
 
+# --- CATÁLOGO DE REGRAS (CLASSES, SUBCLASSES E ESPÉCIES DO MESTRE) ---
+
+class EspecieModelo(models.Model):
+    nome = models.CharField(max_length=80, unique=True, verbose_name='Nome da Espécie')
+    descricao = models.TextField(blank=True, verbose_name='Descrição Geral')
+    deslocamento_padrao = models.CharField(max_length=30, default='9m', verbose_name='Deslocamento Padrão')
+    criado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='especies_criadas'
+    )
+    criado_em = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['nome']
+        verbose_name = 'Espécie (Catálogo)'
+        verbose_name_plural = 'Espécies (Catálogo)'
+
+    def __str__(self):
+        return self.nome
+
+
+class TracoEspecieModelo(models.Model):
+    especie = models.ForeignKey(EspecieModelo, on_delete=models.CASCADE, related_name='tracos')
+    titulo = models.CharField(max_length=100, verbose_name='Título do Traço / Vantagem')
+    descricao = models.TextField(verbose_name='Descrição da Vantagem')
+
+    class Meta:
+        ordering = ['id']
+
+    def __str__(self):
+        return f"{self.especie.nome} · {self.titulo}"
+
+
+class ClasseModelo(models.Model):
+    nome = models.CharField(max_length=80, unique=True, verbose_name='Nome da Classe')
+    descricao = models.TextField(blank=True, verbose_name='Descrição Geral')
+    dado_vida = models.CharField(max_length=20, default='d8', verbose_name='Dado de Vida')
+    salvaguardas_padrao = models.CharField(
+        max_length=40,
+        blank=True,
+        default='',
+        verbose_name='Salvaguardas Proficientes (ex: INT,SAB)'
+    )
+    criado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='classes_criadas'
+    )
+    criado_em = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['nome']
+        verbose_name = 'Classe (Catálogo)'
+        verbose_name_plural = 'Classes (Catálogo)'
+
+    def __str__(self):
+        return self.nome
+
+
+class CaracteristicaClasseModelo(models.Model):
+    classe = models.ForeignKey(ClasseModelo, on_delete=models.CASCADE, related_name='caracteristicas')
+    titulo = models.CharField(max_length=100, verbose_name='Título da Característica')
+    nivel_obtido = models.CharField(max_length=40, default='Nível 1', blank=True, verbose_name='Nível / Origem')
+    descricao = models.TextField(verbose_name='Descrição')
+
+    class Meta:
+        ordering = ['id']
+
+    def __str__(self):
+        return f"{self.classe.nome} · {self.titulo}"
+
+
+class SubclasseModelo(models.Model):
+    classe = models.ForeignKey(ClasseModelo, on_delete=models.CASCADE, related_name='subclasses', verbose_name='Classe Base')
+    nome = models.CharField(max_length=80, verbose_name='Nome da Subclasse')
+    descricao = models.TextField(blank=True, verbose_name='Descrição Geral')
+    criado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='subclasses_criadas'
+    )
+    criado_em = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['classe__nome', 'nome']
+        unique_together = ('classe', 'nome')
+        verbose_name = 'Subclasse (Catálogo)'
+        verbose_name_plural = 'Subclasses (Catálogo)'
+
+    def __str__(self):
+        return f"{self.classe.nome} — {self.nome}"
+
+
+class CaracteristicaSubclasseModelo(models.Model):
+    subclasse = models.ForeignKey(SubclasseModelo, on_delete=models.CASCADE, related_name='caracteristicas')
+    titulo = models.CharField(max_length=100, verbose_name='Título da Característica')
+    nivel_obtido = models.CharField(max_length=40, default='Nível 3', blank=True, verbose_name='Nível / Origem')
+    descricao = models.TextField(verbose_name='Descrição')
+
+    class Meta:
+        ordering = ['id']
+
+    def __str__(self):
+        return f"{self.subclasse.nome} · {self.titulo}"
+
+
+# --- PERSONAGEM E COMPONENTES ---
+
 class Personagem(models.Model):
     jogador = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -90,6 +205,31 @@ class Personagem(models.Model):
         null=True,
         blank=True,
         verbose_name='Campanha Vinculada'
+    )
+
+    especie_modelo = models.ForeignKey(
+        EspecieModelo,
+        on_delete=models.SET_NULL,
+        related_name='personagens',
+        null=True,
+        blank=True,
+        verbose_name='Espécie Selecionada'
+    )
+    classe_modelo = models.ForeignKey(
+        ClasseModelo,
+        on_delete=models.SET_NULL,
+        related_name='personagens',
+        null=True,
+        blank=True,
+        verbose_name='Classe Selecionada'
+    )
+    subclasse_modelo = models.ForeignKey(
+        SubclasseModelo,
+        on_delete=models.SET_NULL,
+        related_name='personagens',
+        null=True,
+        blank=True,
+        verbose_name='Subclasse Selecionada'
     )
 
     titulo_campanha = models.CharField(max_length=120, default="Crônicas dos Reinos · Registro de Aventureiro")
@@ -242,12 +382,14 @@ class CaracteristicaClasse(models.Model):
     titulo = models.CharField(max_length=100)
     nivel_obtido = models.CharField(max_length=40, default="Nível 1", blank=True)
     descricao = models.TextField()
+    origem_catalogo = models.CharField(max_length=40, blank=True, default="")
 
 
 class CaracteristicaEspecie(models.Model):
     personagem = models.ForeignKey(Personagem, on_delete=models.CASCADE, related_name='caracteristicas_especie')
     titulo = models.CharField(max_length=100)
     descricao = models.TextField()
+    origem_catalogo = models.CharField(max_length=40, blank=True, default="")
 
 
 class Idioma(models.Model):

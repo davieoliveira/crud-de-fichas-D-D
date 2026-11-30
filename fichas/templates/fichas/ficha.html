@@ -166,6 +166,7 @@
         <span>{{ p.ato_campanha }}</span>
         {% if is_mestre %}
           <a href="{% url 'lista_campanhas' %}" class="pill-btn">Campanhas</a>
+          <a href="{% url 'gerenciar_dados_ficha' %}" class="pill-btn">Dados de Ficha</a>
         {% endif %}
         <a href="{% url 'lista_personagens' %}" class="pill-btn">{% if is_mestre %}Todas as Fichas{% else %}Minhas Fichas{% endif %}</a>
         <a href="{% url 'editar_personagem' p.pk %}" class="pill-btn active-edit">✎ Editar Ficha</a>
@@ -208,11 +209,35 @@
         <div class="meta-grid">
           <div class="meta">
             <label>Espécie / Raça</label>
-            {% if edit_mode %}<input type="text" id="f-raca" class="inline-input" value="{{ p.raca }}">{% else %}<strong>{{ p.raca }}</strong>{% endif %}
+            {% if edit_mode %}
+              <select id="f-especie_modelo" class="inline-input" style="margin-bottom:4px; font-size:12px;" onchange="selecionarEspecieFicha()">
+                <option value="">-- Espécie do Catálogo --</option>
+                {% for esp in especies_catalogo %}
+                  <option value="{{ esp.pk }}" {% if p.especie_modelo_id == esp.pk %}selected{% endif %}>{{ esp.nome }}</option>
+                {% endfor %}
+              </select>
+              <input type="text" id="f-raca" class="inline-input" value="{{ p.raca }}" placeholder="Nome exibido na ficha">
+            {% else %}
+              <strong>{{ p.raca }}</strong>
+            {% endif %}
           </div>
           <div class="meta">
             <label>Classe & Nível</label>
             {% if edit_mode %}
+              <div style="display:flex; gap:4px; margin-bottom:4px;">
+                <select id="f-classe_modelo" class="inline-input" style="font-size:12px;" onchange="selecionarClasseFicha()">
+                  <option value="">-- Classe --</option>
+                  {% for cl in classes_catalogo %}
+                    <option value="{{ cl.pk }}" {% if p.classe_modelo_id == cl.pk %}selected{% endif %}>{{ cl.nome }}</option>
+                  {% endfor %}
+                </select>
+                <select id="f-subclasse_modelo" class="inline-input" style="font-size:12px;" onchange="selecionarSubclasseFicha()">
+                  <option value="">-- Subclasse --</option>
+                  {% for sub in subclasses_catalogo %}
+                    <option value="{{ sub.pk }}" data-classe="{{ sub.classe_id }}" {% if p.subclasse_modelo_id == sub.pk %}selected{% endif %}>{{ sub.nome }}</option>
+                  {% endfor %}
+                </select>
+              </div>
               <div style="display:flex; gap:4px;">
                 <input type="text" id="f-classe_nivel" class="inline-input" value="{{ p.classe_nivel }}">
                 <input type="number" id="f-nivel" class="inline-input num-sm" value="{{ p.nivel }}" min="1" max="20" title="Nível numérico (calcula proficiência)">
@@ -814,6 +839,74 @@ async function limparLogs() {
   });
   if (res.ok) document.getElementById('session-log').innerHTML = '<div>Nenhum registro ainda.</div>';
 }
+
+async function selecionarEspecieFicha() {
+  const sel = document.getElementById('f-especie_modelo');
+  if (!sel) return;
+  const especieId = sel.value;
+  const res = await fetch(`/api/personagem/${PK}/aplicar-catalogo/`, {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json', 'X-CSRFToken': CSRF},
+    body: JSON.stringify({ alvo: 'especie', especie_id: especieId })
+  });
+  if (res.ok) {
+    const d = await res.json();
+    showToast(d.mensagem || 'Espécie aplicada!');
+    setTimeout(() => location.reload(), 450);
+  } else {
+    showToast('Erro ao aplicar espécie.', true);
+  }
+}
+
+function filtrarSubclassesFicha() {
+  const clSel = document.getElementById('f-classe_modelo');
+  const subSel = document.getElementById('f-subclasse_modelo');
+  if (!clSel || !subSel) return;
+  const clId = clSel.value;
+  Array.from(subSel.options).forEach(opt => {
+    if (!opt.value) return;
+    const pertence = opt.getAttribute('data-classe') === clId;
+    opt.style.display = pertence ? '' : 'none';
+    if (!pertence && opt.selected) opt.selected = false;
+  });
+}
+
+async function selecionarClasseFicha() {
+  filtrarSubclassesFicha();
+  const clId = document.getElementById('f-classe_modelo').value;
+  const subId = document.getElementById('f-subclasse_modelo').value;
+  const res = await fetch(`/api/personagem/${PK}/aplicar-catalogo/`, {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json', 'X-CSRFToken': CSRF},
+    body: JSON.stringify({ alvo: 'classe_subclasse', classe_id: clId, subclasse_id: subId })
+  });
+  if (res.ok) {
+    const d = await res.json();
+    showToast(d.mensagem || 'Classe aplicada!');
+    setTimeout(() => location.reload(), 450);
+  } else {
+    showToast('Erro ao aplicar classe.', true);
+  }
+}
+
+async function selecionarSubclasseFicha() {
+  const clId = document.getElementById('f-classe_modelo').value;
+  const subId = document.getElementById('f-subclasse_modelo').value;
+  const res = await fetch(`/api/personagem/${PK}/aplicar-catalogo/`, {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json', 'X-CSRFToken': CSRF},
+    body: JSON.stringify({ alvo: 'classe_subclasse', classe_id: clId, subclasse_id: subId })
+  });
+  if (res.ok) {
+    const d = await res.json();
+    showToast(d.mensagem || 'Subclasse aplicada!');
+    setTimeout(() => location.reload(), 450);
+  } else {
+    showToast('Erro ao aplicar subclasse.', true);
+  }
+}
+
+document.addEventListener('DOMContentLoaded', filtrarSubclassesFicha);
 </script>
 </body>
 </html>

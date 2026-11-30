@@ -45,6 +45,7 @@
         </span>
         {% if is_mestre %}
           <a href="{% url 'lista_campanhas' %}" class="btn-outline">⚔ Minhas Campanhas</a>
+          <a href="{% url 'gerenciar_dados_ficha' %}" class="btn-outline">📜 Gerenciar Dados de Ficha</a>
         {% endif %}
         <a href="{% url 'criar_personagem' %}" class="btn-gold">+ Novo Personagem</a>
         <form method="post" action="{% url 'logout' %}" style="margin:0;">
